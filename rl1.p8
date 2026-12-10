@@ -295,8 +295,22 @@ function drawplayer()
 	if pf==0 then f=true else f=false end
 	-- spr(3,(px-1)*8,(py-1)*8,1,1,f)
 	-- spr(3,64,64,1,1,f)
-	spr(3,64+bx,64+by,1,1,f)
+	ospr(3,64+bx,64+by,0,1,1,f,false)
 end
+
+function ospr(n,x,y,c,w,h,fx,fy)
+  for i=1,15 do pal(i,c) end
+  for dx=-1,1 do
+    for dy=-1,1 do
+      if dx!=0 or dy!=0 then
+        spr(n,x+dx,y+dy,w or 1,h or 1,fx,fy)
+      end
+    end
+  end
+  pal()
+  spr(n,x,y,w or 1,h or 1,fx,fy)
+end
+
 
 function newenemy()
 	sprs={48,49,50}
