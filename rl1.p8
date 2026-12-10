@@ -1,6 +1,8 @@
 pico-8 cartridge // http://www.pico-8.com
 version 42
 __lua__
+-- main
+
 -- Ideas
 -- - Fuzzy fog of war (Qud-like, but for walls too, different classes have better memory)
 --
@@ -45,7 +47,6 @@ PTYPE_WALL_BUMP=1
 PTYPE_PE_FIGHT=2
 PTYPE_PE_FIGHT_KILL=3
 
--- main
 function _init()
 	printh('','./log.txt',true)
 
@@ -79,43 +80,117 @@ function _draw()
 	drawdebug()
 end
 
-function log(s)
-	printh(s, './log.txt')
+-->8
+-- update
+function updateparticles()
+	for cp in all(p) do
+		cp.x+=cp.vx
+		cp.y+=cp.vy
+		cp.vx*=0.65
+		cp.vy*=0.65
+		cp.t-=1
+		if cp.t<0 then del(p,cp) end
+	end
 end
 
-function logl(ll,s)
-	printh(s, './log'..ll..'.txt')
+function updateeffects()
+	if ef.flash.on==true then
+		ef.flash.t-=1
+		if ef.flash.t==0 then ef.flash.on=false end
+	end
 end
 
-function rndrng(l,h)
-	return rnd(h-l)+l
+-->8
+-- draw
+function drawmap()
+	-- Tiles
+	for x=1,mw do
+		for y=1,mh do
+			tile=m[x][y]
+			-- floor
+			if tile==0 then
+				if not (x==exit.x and y==exit.y) then
+					spr(1+(x+y)%2,(x-1)*8,(y-1)*8)
+				end
+			-- wall
+			elseif tile==1 then
+				spr(16,(x-1)*8,(y-1)*8)
+			end
+		end
+	end
+
+	-- Exit
+	-- print('>',(exit.x-1)*8+3,(exit.y-1)*8+1)
+	spr(32,(exit.x-1)*8,(exit.y-1)*8)
 end
 
-function frndrng(l,h)
-	return (rnd(h-l)+l)\1
+function drawplayer()
+	f=false
+	if pf==0 then f=true else f=false end
+	-- spr(3,(px-1)*8,(py-1)*8,1,1,f)
+	-- spr(3,64,64,1,1,f)
+	ospr(3,64+bx,64+by,0,1,1,f,false)
 end
 
-function rndpick(set)
-	return set[flr(rnd(#set))+1]
+function drawenemies()
+	for ce in all(e) do
+		spr(ce.s,(ce.x-1)*8,(ce.y-1)*8)
+	end
 end
 
--- director
-function loadlevel()
-	generatemap()
-	ef.flash={on=false,t=0}
+function ef_drawflash()
+	if ef.flash.on==true then
+		rectfill(0,0,127,127,ef.flash.c)
+	end
 end
 
--- input
-function input()
-	if btnp(0) then moveplayer(3) end -- l
-	if btnp(1) then moveplayer(1) end -- r
-	if btnp(2) then moveplayer(0) end -- u
-	if btnp(3) then moveplayer(2) end -- d
-	if btnp(4) then generatemap() end -- o
-	if btnp(5) then button='x' end -- x
-	if btnp() == 0 then button='' end -- d
+function drawparticles()
+	for c in all(p) do
+		pset(c.x,c.y,c.c)
+	end
 end
 
+function drawui()
+	--tl,tr,bl,br
+	spr(13,0,0)
+	spr(13,120,0,1,1,true)
+	spr(13,0,120,1,1,false,true)
+	spr(13,120,120,1,1,true,true)
+
+	print('level '..cl,10,2)
+
+	drawspeech()
+end
+
+function drawspeech()
+	if speech~='' then
+		local x,y=80,2
+		rect(x,y,x+#speech*4+12,y+10,8)
+		print(speech,x+12,y+3)
+		spr(19,x+2,y+1)
+	end
+end
+
+function drawdebug()
+	print(lastdebug,0,106,7)
+	print('p '..px..','..py,0,112,7)
+end
+
+function ospr(n,x,y,c,w,h,fx,fy)
+  for i=1,15 do pal(i,c) end
+  for dx=-1,1 do
+    for dy=-1,1 do
+      if dx!=0 or dy!=0 then
+        spr(n,x+dx,y+dy,w or 1,h or 1,fx,fy)
+      end
+    end
+  end
+  pal()
+  spr(n,x,y,w or 1,h or 1,fx,fy)
+end
+
+-->8
+-- anim
 function animate()
 	-- camera
 	local tx,ty=(px-1)*8,(py-1)*8
@@ -136,6 +211,24 @@ function animate()
 	end
 end
 
+function createparticles(type)
+	if type==PTYPE_WALL_BUMP then c=7 cnt=4
+	elseif type==PTYPE_PE_FIGHT then c=8 cnt=6
+	elseif type==PTYPE_PE_FIGHT_KILL then c=8 cnt=25
+	end
+
+	-- set particle origin
+	ox,oy=0,0
+	if dx==0 then ox=4 elseif dx==1 then ox=8 end
+	if dy==0 then oy=4 elseif dy==1 then oy=8 end
+	for i=0,cnt do
+		-- directional velocity
+		if dx==0 then pvx=rndrng(-2,2) else pvx=dx*rnd(7) end
+		if dy==0 then pvy=rndrng(-2,2) else pvy=dy*rnd(7) end
+		add(p,{x=(px-1)*8+ox,y=(py-1)*8+oy,vx=pvx,vy=pvy,t=9,c=c})
+	end
+end
+
 function ef_bump()
 	bumping=true
 	btx=dx*3
@@ -147,7 +240,12 @@ function ef_flash(c)
 end
 
 -->8
---map
+-- game
+function loadlevel()
+	generatemap()
+	ef.flash={on=false,t=0}
+end
+
 function generatemap()
 	-- make rooms
 	for x=1,mw do
@@ -193,10 +291,6 @@ function generatemap()
 	end
 end
 
-function rndmapcoord()
-	return {x=flr(rndrng(1,mw)),y=flr(rndrng(1,mh))}
-end
-
 function istileopen(x,y)
 	tile=m[x][y]
 	-- invalid tile
@@ -228,29 +322,6 @@ function mapdist(x1,y1,x2,y2)
 	return dist
 end
 
-function drawmap()
-	-- Tiles
-	for x=1,mw do
-		for y=1,mh do
-			tile=m[x][y]
-			-- floor
-			if tile==0 then
-				if not (x==exit.x and y==exit.y) then
-					spr(1+(x+y)%2,(x-1)*8,(y-1)*8)
-				end
-			-- wall
-			elseif tile==1 then
-				spr(16,(x-1)*8,(y-1)*8)
-			end
-		end
-	end
-
-	-- Exit
-	-- print('>',(exit.x-1)*8+3,(exit.y-1)*8+1)
-	spr(32,(exit.x-1)*8,(exit.y-1)*8)
-end
--->8
---entities
 function moveplayer(dir)
 	-- get dir
 	--dir 0u,1r,2d,3l
@@ -305,119 +376,6 @@ function moveplayer(dir)
 	speech=''
 end
 
-function drawplayer()
-	f=false
-	if pf==0 then f=true else f=false end
-	-- spr(3,(px-1)*8,(py-1)*8,1,1,f)
-	-- spr(3,64,64,1,1,f)
-	ospr(3,64+bx,64+by,0,1,1,f,false)
-end
-
-function ospr(n,x,y,c,w,h,fx,fy)
-  for i=1,15 do pal(i,c) end
-  for dx=-1,1 do
-    for dy=-1,1 do
-      if dx!=0 or dy!=0 then
-        spr(n,x+dx,y+dy,w or 1,h or 1,fx,fy)
-      end
-    end
-  end
-  pal()
-  spr(n,x,y,w or 1,h or 1,fx,fy)
-end
-
-
-function newenemy()
-	sprs={48,49,50}
-	enemy={mhp=10,hp=10,atk=2,s=sprs[frndrng(1,#sprs+1)]}
-	log('sss='..enemy.s)
-	return enemy
-end
-
-function drawenemies()
-	for ce in all(e) do
-		spr(ce.s,(ce.x-1)*8,(ce.y-1)*8)
-	end
-end
--->8
---ui
-function drawui()
-	--tl,tr,bl,br
-	spr(13,0,0)
-	spr(13,120,0,1,1,true)
-	spr(13,0,120,1,1,false,true)
-	spr(13,120,120,1,1,true,true)
-
-	print('level '..cl,10,2)
-
-	drawspeech()
-end
-
-function drawspeech()
-	if speech~='' then
-		local x,y=80,2
-		rect(x,y,x+#speech*4+12,y+10,8)
-		print(speech,x+12,y+3)
-		spr(19,x+2,y+1)
-	end
-end
--->8
---debug
-function drawdebug()
-	print(lastdebug,0,106,7)
-	print('p '..px..','..py,0,112,7)
-end
--->8
--- particles & effects
-function createparticles(type)
-	if type==PTYPE_WALL_BUMP then c=7 cnt=4
-	elseif type==PTYPE_PE_FIGHT then c=8 cnt=6
-	elseif type==PTYPE_PE_FIGHT_KILL then c=8 cnt=25
-	end
-
-	-- set particle origin
-	ox,oy=0,0
-	if dx==0 then ox=4 elseif dx==1 then ox=8 end
-	if dy==0 then oy=4 elseif dy==1 then oy=8 end
-	for i=0,cnt do
-		-- directional velocity
-		if dx==0 then pvx=rndrng(-2,2) else pvx=dx*rnd(7) end
-		if dy==0 then pvy=rndrng(-2,2) else pvy=dy*rnd(7) end
-		add(p,{x=(px-1)*8+ox,y=(py-1)*8+oy,vx=pvx,vy=pvy,t=9,c=c})
-	end
-end
-
-function updateparticles()
-	for cp in all(p) do
-		cp.x+=cp.vx
-		cp.y+=cp.vy
-		cp.vx*=0.65
-		cp.vy*=0.65
-		cp.t-=1
-		if cp.t<0 then del(p,cp) end
-	end
-end
-
-function drawparticles()
-	for c in all(p) do
-		pset(c.x,c.y,c.c)
-	end
-end
-
-function updateeffects()
-	if ef.flash.on==true then
-		ef.flash.t-=1
-		if ef.flash.t==0 then ef.flash.on=false end
-	end
-end
-
-function ef_drawflash()
-	if ef.flash.on==true then
-		rectfill(0,0,127,127,ef.flash.c)
-	end
-end
--->8
---gameplay
 function attack_pe(ce)
 	atk=4
 	ce.hp-=atk
@@ -434,6 +392,49 @@ function attack_pe(ce)
 		speech='die!'
 	end
 	log(s)
+end
+
+function newenemy()
+	sprs={48,49,50}
+	enemy={mhp=10,hp=10,atk=2,s=sprs[frndrng(1,#sprs+1)]}
+	log('sss='..enemy.s)
+	return enemy
+end
+
+function input()
+	if btnp(0) then moveplayer(3) end -- l
+	if btnp(1) then moveplayer(1) end -- r
+	if btnp(2) then moveplayer(0) end -- u
+	if btnp(3) then moveplayer(2) end -- d
+	if btnp(4) then generatemap() end -- o
+	if btnp(5) then button='x' end -- x
+	if btnp() == 0 then button='' end -- d
+end
+
+-->8
+-- tools
+function log(s)
+	printh(s, './log.txt')
+end
+
+function logl(ll,s)
+	printh(s, './log'..ll..'.txt')
+end
+
+function rndrng(l,h)
+	return rnd(h-l)+l
+end
+
+function frndrng(l,h)
+	return (rnd(h-l)+l)\1
+end
+
+function rndpick(set)
+	return set[flr(rnd(#set))+1]
+end
+
+function rndmapcoord()
+	return {x=flr(rndrng(1,mw)),y=flr(rndrng(1,mh))}
 end
 __gfx__
 00000000000000000000000000bbbb00033333000000000000000000000000000000000000000000000000000000000000000000aa999999aa99999900000000
