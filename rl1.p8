@@ -16,13 +16,16 @@ screenwidth=127
 screenheight=127
 
 t=0
+dirx={-1,1,0,0}
+diry={0,0,-1,1}
+
 -- Campaign
 levels=4
 cl=1
 -- Map
 tt_floor={1,2,7,8,9,10,11,12}
 tt_wall={16}
-mw,mh=14,8
+mw,mh=12,8
 m={}
 entrance={x=0,y=0}
 exit={x=0,y=0}
@@ -47,6 +50,10 @@ speech=''
 lastdebug=''
 
 -- Enums
+-- Enemies
+ETYPE_BLOB=1
+ETYPE_GHOST=2
+-- Particles
 PTYPE_WALL_BUMP=1
 PTYPE_PE_FIGHT=2
 PTYPE_PE_FIGHT_KILL=3
@@ -111,35 +118,23 @@ function drawmap()
 	for x=1,mw do
 		for y=1,mh do
 			tile=m[x][y]
-			-- -- floor
-			-- if tile==0 then
-			-- 	if not (x==exit.x and y==exit.y) then
-			-- 		spr(tile,(x-1)*8,(y-1)*8)
-			-- 	end
-			-- -- wall
-			-- elseif tile==1 then
-			-- 	spr(16,(x-1)*8,(y-1)*8)
-			-- end
 			spr(tile,(x-1)*8,(y-1)*8)
 		end
 	end
 
 	-- Exit
-	-- print('>',(exit.x-1)*8+3,(exit.y-1)*8+1)
 	spr(32,(exit.x-1)*8,(exit.y-1)*8)
 end
 
 function drawplayer()
 	f=false
 	if pf==0 then f=true else f=false end
-	-- spr(3,(px-1)*8,(py-1)*8,1,1,f)
-	-- spr(3,64,64,1,1,f)
 	ospr(3,64+bx,64+by,0,1,1,f,false)
 end
 
 function drawenemies()
 	for ce in all(e) do
-		spr(ce.s,(ce.x-1)*8,(ce.y-1)*8)
+		spr(ce.s[flr(t/40)%#ce.s+1],(ce.x-1)*8,(ce.y-1)*8)
 	end
 end
 
@@ -169,7 +164,8 @@ end
 
 function drawspeech()
 	if speech~='' then
-		local x,y,c=80,2,5
+		local x=118-(5*#speech)-10
+		local y,c=2,5
 		rect(x,y,x+#speech*4+12,y+10,5)
 		print(speech,x+12,y+3)
 		pal(7,6)
@@ -218,16 +214,15 @@ function animate()
 	end
 end
 
-function createparticles(type)
+function createparticles(type,dx,dy)
 	if type==PTYPE_WALL_BUMP then c=7 cnt=4
 	elseif type==PTYPE_PE_FIGHT then c=8 cnt=6
 	elseif type==PTYPE_PE_FIGHT_KILL then c=8 cnt=25
 	end
 
 	-- set particle origin
-	ox,oy=0,0
-	if dx==0 then ox=4 elseif dx==1 then ox=8 end
-	if dy==0 then oy=4 elseif dy==1 then oy=8 end
+	ox,oy=4+4*dx,4+4*dy
+	
 	for i=0,cnt do
 		-- directional velocity
 		if dx==0 then pvx=rndrng(-2,2) else pvx=dx*rnd(7) end
@@ -236,10 +231,10 @@ function createparticles(type)
 	end
 end
 
-function ef_bump()
+function ef_bump(dx,dy)
 	bumping=true
-	btx=dx*3
 	bty=dy*3
+	btx=dx*3
 end
 
 function ef_flash(c)
@@ -357,15 +352,8 @@ function mapdist(x1,y1,x2,y2)
 	return dist
 end
 
-function moveplayer(dir)
-	-- get dir
-	--dir 0u,1r,2d,3l
-	dx,dy=0,0
-	if dir==0 then dy-=1
-	elseif dir==1 then dx+=1 pf=1
-	elseif dir==2 then dy+=1
-	elseif dir==3 then dx-=1 pf=0 end
-
+function moveplayer(dx,dy)
+	log('moveplayer '..dx..','..dy)
 	nx=px+dx
 	ny=py+dy
 
@@ -379,8 +367,8 @@ function moveplayer(dir)
 	for ce in all(e) do
 		if nx==ce.x and ny==ce.y then
 			lastdebug='enemy'
-			attack_pe(ce)
-			ef_bump()
+			attack_pe(ce,dx,dy)
+			ef_bump(dx,dy)
 			return
 		end
 	end
@@ -391,8 +379,8 @@ function moveplayer(dir)
 		lastdebug='wall'
 		words={'ouch!','oof!','bam!','whyy?','=('}
 		speech=rndpick(words)
-		ef_bump()
-		createparticles(PTYPE_WALL_BUMP)
+		ef_bump(dx,dy)
+		createparticles(PTYPE_WALL_BUMP,dx,dy)
 		return
 	-- exit
 	elseif nx==exit.x and ny==exit.y then
@@ -402,6 +390,7 @@ function moveplayer(dir)
 		return
 	end
 
+	-- move to tile
 	if fget(m[nx][ny],0)==false then px,py=nx,ny end
 
 	log('player moved '..px..','..py)
@@ -409,36 +398,39 @@ function moveplayer(dir)
 	speech=''
 end
 
-function attack_pe(ce)
+function attack_pe(ce,dx,dy)
 	atk=4
 	ce.hp-=atk
 	s='player hits enemy for '..atk
-	if ce.hp<0 then
-		createparticles(PTYPE_PE_FIGHT_KILL)
+	if ce.hp<=0 then
+		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
 		del(e,ce)
 		s=s..', enemy dies!'
-		speech='die!!'
+		speech='woohoo!'
 	else
-		createparticles(PTYPE_PE_FIGHT)
+		createparticles(PTYPE_PE_FIGHT,dx,dy)
 		s=s..', '..ce.hp..'/'..ce.mhp..' remaining'
 		speech='die!'
+		speech='die '..ce.n..'!!'
 	end
 	log(s)
 end
 
 function newenemy()
-	sprs={48,49,50}
-	enemy={mhp=10,hp=10,atk=2,s=sprs[frndrng(1,#sprs+1)]}
-	log('sss='..enemy.s)
-	return enemy
+	choice=frnd(2)
+	if choice==0 then -- ghost
+		ne={n='ghost',mhp=10,hp=10,atk=2,s={48,49}}
+	elseif choice==1 then -- blob
+		ne={n='blob',mhp=8,hp=8,atk=2,s={50,51}}
+	end
+	return ne
 end
 
 function input()
-	if btnp(0) then moveplayer(3) end -- l
-	if btnp(1) then moveplayer(1) end -- r
-	if btnp(2) then moveplayer(0) end -- u
-	if btnp(3) then moveplayer(2) end -- d
+	for i=0,3 do
+		if btnp(i) then moveplayer(dirx[i+1], diry[i+1]) end
+	end
 	if btnp(4) then loadlevel() end -- o
 	if btnp(5) then button='x' end -- x
 	if btnp() == 0 then button='' end -- d
@@ -452,6 +444,10 @@ end
 
 function logl(ll,s)
 	printh(s, './log'..ll..'.txt')
+end
+
+function frnd(h)
+	return flr(rnd(h))
 end
 
 function rndrng(l,h)
@@ -494,14 +490,14 @@ __gfx__
 16606600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 16606606000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 16606606000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00777700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-07777770000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-077070700000000000bbbb0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-0770707000bbbb000bb0b0b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-077777700bb0b0b0bbb0b0bb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-077777700bb0b0bbbbbbbbbb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-070070700bbbbbbbbbbbbbbb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-0000000000bbbbb00bbbbbb000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00eeee0000000000000000000000000000000000000000000000000000000000000a000000000000000000000000000000000000000000000000000000000000
+0eeeeee000eeee00000000000000000000000000000000000000000000000000a2a0a2a000000000000000000000000000000000000000000000000000000000
+0ee0e0e00eeeeee0000000000088880000000000000000000000000000000000a4aaa4a000000000000000000000000000000000000000000000000000000000
+0ee0e0e00ee0e0e0008888000880808000000000000000000000000000000000a4a8a4a000000000000000000000000000000000000000000000000000000000
+0eeeeee00ee0e0e00880808088808088000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+0eeeeee00eeeeee0088080888888888800000000000000000000000000000000a00000a000000000000000000000000000000000000000000000000000000000
+0e00e0e00eeeeee0088888888888888800000000000000000000000000000000aaaaaaa000000000000000000000000000000000000000000000000000000000
+000000000e00e0e00088888008888880000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 __gff__
 0000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
