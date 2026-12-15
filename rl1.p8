@@ -23,10 +23,12 @@ diry=split("0,0,-1,1")
 -- Campaign
 levels=4
 cl=1
+totalturns=0
+levelturns=0
 -- Map
 tt_floor=split("1,2,7,8,9,10,11,12,24")
 tt_wall={16}
-mw,mh=9,8
+mw,mh=13,8
 ft={}
 entrance={x=0,y=0}
 exit={x=0,y=0}
@@ -80,7 +82,6 @@ function _update60()
 	t+=1
 	for ce in all(e) do
 		ce.t+=1
-		-- if ce.type==ETYPE_EYEBALL then ce.t+=1 end
 	end
 end
 
@@ -236,6 +237,7 @@ function drawui()
 	spr(13,120,120,1,1,true,true)
 
 	print('level '..cl,10,2)
+	print('turns '..levelturns,45,2)
 
 	drawspeech()
 end
@@ -243,7 +245,7 @@ end
 function drawspeech()
 	if speech~='' then
 		local x=118-(5*#speech)-10
-		local y,c=2,5
+		local y,c=8,5
 		rect(x,y,x+#speech*4+12,y+10,5)
 		print(speech,x+12,y+3)
 		pal(7,6)
@@ -325,6 +327,7 @@ end
 function loadlevel()
 	generatemap()
 	prettifymap()
+	levelturns=0
 	ef.flash={on=false,t=0}
 end
 
@@ -347,7 +350,7 @@ function generatemap()
 	end
 
 	-- place enemies
-	num=5
+	num=rndrng(5,9)
 	e={}
 	for i=1,num do
 		enemy=newenemy()
@@ -438,7 +441,10 @@ function turn(dx,dy)
 		speech='waiting...'
 	end
 
-	if advance then updateenemies() end
+	if advance then
+		updateenemies()
+		levelturns+=1
+	end
 end
 
 function moveplayer(dx,dy)
