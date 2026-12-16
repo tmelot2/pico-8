@@ -334,6 +334,7 @@ end
 -->8
 -- game
 function loadlevel()
+	cleardrippy()
 	generatemap()
 	prettifymap()
 	levelturns=0
@@ -607,8 +608,8 @@ end
 
 -- broken drippy code, doesn't quite work but we can FIX IT
 SCREEN = 0x6000
-BACK = 0x8000
--- BACK = 0xA000
+-- BACK = 0x8000
+BACK = 0xA000
 SIZE = 0x2000 -- 8k
 sw = 128
 sh = 128
@@ -688,6 +689,9 @@ function update_back_buffer()
 	end
 end
 
+function cleardrippy()
+	memset(BACK,0,SIZE)
+end
 
 __gfx__
 00000000000000000000000000bbbb00000000000000000000000000000000000110100001100110111000001101000011100000aa999999aa99999900000000
