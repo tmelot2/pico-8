@@ -90,6 +90,10 @@ function _draw()
 
 	print(t,20,20,7)
 
+	update_back_buffer()
+	-- Render back buffer
+	memcpy(SCREEN,BACK,SIZE)
+
 	camera(flr(cx)-64,flr(cy)-64)
 
 	drawmap()
@@ -164,6 +168,11 @@ function drawmap()
 				  if fh then sx=-1 end
 				  if fv then sy=-1 end
 					spr(tile,(x-1)*8+sx,(y-1)*8+sy,1,1,fh,fv)
+				-- wall
+				elseif fget(tile,0) then
+					palt(0,false)
+					spr(tile,(x-1)*8,(y-1)*8)
+					palt()
 				-- all other tiles
 				else
 					spr(tile,(x-1)*8,(y-1)*8)
@@ -505,6 +514,7 @@ function attack_pe(ce,dx,dy)
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
 		del(e,ce)
+		dobrokenexplody(dx,dy)
 		s=s..', enemy dies!'
 		speech='woohoo!'
 	else
@@ -547,7 +557,9 @@ function input()
 		-- if btnp(i) then moveplayer(dirx[i+1], diry[i+1]) end
 	end
 	if btnp(4) then loadlevel() end -- o
-	if btnp(5) then turn(0,0) end -- x
+	if btnp(5) then
+		turn(0,0)
+	end -- x
 	if btnp() == 0 then button='' end -- d
 end
 
@@ -592,6 +604,90 @@ end
 -- function vec2normalize(x,y,h)
 -- 	return {x/h,y/h}
 -- end
+
+-- broken drippy code, doesn't quite work but we can FIX IT
+SCREEN = 0x6000
+BACK = 0x8000
+-- BACK = 0xA000
+SIZE = 0x2000 -- 8k
+sw = 128
+sh = 128
+ppx = sw/2
+ppy = sh/2
+ppx=64
+ppy=64
+
+function dobrokenexplody(dx,dy)
+	sn=4
+	poke(0x5F55, BACK>>8)
+	log('dx,dy='..dx..','..dy)
+	if rnd() < 1.4 then
+		cx=ppx+8
+		cy=ppy+4
+		rc=rnd()*7+3
+		for i=0,rc do
+			if dx==0 then
+				rx=rndrng(-25,25)
+				ry=dy*rndrng(20,64)
+			elseif dy==0 then
+				rx=dx*rndrng(20,64)
+				ry=rndrng(-25,25)
+			end
+			r=rnd()*5
+			line(cx, cy, ppx+rx, ppy+ry, 8)
+			circfill(ppx+rx, ppy+ry, r, 8)
+			circ(ppx+rx, ppy+ry, r+1, 2)
+			circ(ppx+rx, ppy+ry, r+2, 1)
+			circ(ppx+rx, ppy+ry, r+3, 0)
+		end
+	end
+	poke(0x5F55, SCREEN>>8)
+end
+
+function update_back_buffer()
+	ROW_BYTES=64
+	DRIP_CLEAR_RATE=0.4 -- chance drip will clear
+	DRIP_DARKEN_RATE=0.25 -- chance drip will darken
+
+	-- Constant dripppy, and tests drawing API after a remap
+	-- poke(0x5F55, BACK>>8)
+	-- line(ppx+4,ppy+4,ppx+11,ppy+4,rnd()*5)
+	-- poke(0x5F55, SCREEN>>8)
+
+	for i=1,160 do
+		bbx=rnd()*ROW_BYTES -- 0..63 (2 pixels per byte)
+		bby=rnd()*sh        -- 0..127
+		use_hi=rnd() < 0.5 -- pick hi or lo nibble
+
+		addr = BACK + bby * ROW_BYTES + bbx
+		c = peek(addr)
+		c_above = peek(addr - ROW_BYTES)
+
+		-- Clear pixel
+		if rnd() < 0.1 then
+			poke(addr, 0)
+		-- Drip, take color from above (or clear)
+		else
+			drip_len = rnd()*8
+			if rnd() < DRIP_CLEAR_RATE then c_above=0 end -- clear drip
+			if rnd() < DRIP_DARKEN_RATE and c_above>1 then c_above=1 end -- darken drip
+
+			-- High nibble (left pixel)
+			if rnd() < 0.5 then
+				for i=0,drip_len do
+					poke(addr + (ROW_BYTES*i), (c_above & 0xF0) | (c & 0x0F))
+				end
+			-- Low nibble (right pixel)
+			else
+				poke(addr, (c_above & 0x0F) | (c & 0xF0))
+				for i=0,drip_len do
+					poke(addr + (ROW_BYTES*i), (c_above & 0x0F) | (c & 0xF0))
+				end
+			end
+		end
+	end
+end
+
 
 __gfx__
 00000000000000000000000000bbbb00000000000000000000000000000000000110100001100110111000001101000011100000aa999999aa99999900000000
