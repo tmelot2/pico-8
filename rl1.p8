@@ -5,6 +5,7 @@ __lua__
 
 -- Ideas
 -- - Fuzzy fog of war (Qud-like, but for walls too, different classes have better memory)
+-- - Alternate hunger mechanic? Maybe the level gets more fucked up or?
 --
 -- Todo
 -- [ ] Redo tabs to update, draw, etc
