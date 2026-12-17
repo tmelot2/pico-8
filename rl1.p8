@@ -245,7 +245,7 @@ function curl(x,y,t)
 end
 
 function draw_sheen(x,y,t,seed,o)
- local cycle=240   -- ticks between sheens
+ local cycle=520   -- ticks between sheens
  local s_end=56    -- small pass ends (matches g_start)
  local s_spd=.4    -- small pass speed
  local s_w=1       -- small pass half-width: 2 wide
