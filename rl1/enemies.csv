@@ -1,0 +1,9 @@
+ne={type=ETYPE_GHOST,n='ghost',mhp=4,hp=4,atk=1,s={48,49},c=7}
+ne={type=ETYPE_BLOB,n='blob',mhp=4,hp=4,atk=1,s={50,51},c=c}
+ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c}
+ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
+ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
+
+type,name,mhp,hp,atk,s,c
+1,blob,4,4,1,50|51,7
+2,ghost,4,4,1,48|49,7

@@ -33,16 +33,18 @@ tt_floor=split("1,2,7,8,9,10,11,12,26")
 tt_wall={16}
 -- mw,mh=13,8
 mw,mh=7,7
-ft={}
+ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
+distmap={}
 -- Player
 px,py=2,2 --world coords
 pf=1 --facing false=left, true=right
 bx,by=0,0 -- bump xy, screen coords
 btx,bty=0,0 -- bump target xy, screen coords
 bumping=false
-php,pmhp=20,20
+php,pmhp=10,10
+patk=2
 -- Enemies
 e={}
 updenemies=false
@@ -75,6 +77,9 @@ ETYPE_BLOB=1
 ETYPE_GHOST=2
 ETYPE_SHROOM=3
 ETYPE_EYEBALL=4
+-- States
+ESTATE_IDLE=1
+ESTATE_CHASING=2
 -- Items
 ITYPE_CHEST=1
 -- Particles
@@ -84,6 +89,8 @@ PTYPE_PE_FIGHT_KILL=3
 
 function _init()
 	printh('','./log.txt',true)
+
+	poke(0x5f2d,1) -- enable mouse
 
 	fupdate=updategame
 	fdraw=drawgame
@@ -97,6 +104,12 @@ end
 
 function _draw()
 	fdraw()
+	x,y=stat(32),stat(33)
+	pset(x,y,9)
+	pset(x-1,y,9)
+	pset(x+1,y,9)
+	pset(x,y-1,9)
+	pset(x,y+1,9)
 end
 
 ----------------------------
@@ -284,34 +297,21 @@ end
 
 function updateenemies()
 	for ce in all(e) do
-		willact=ce.actturn==0 or ce.turn%ce.actturn==0
-		if not willact then goto continue end
-
-		-- attack
-		if cantargetplayer(ce) then
-			php-=ce.atk
-			ef_flash(8)
-			goto continue
-		end
-
-		-- move
-		if willact then
-			if ce.type==ETYPE_GHOST then
-				done,c=false,0
-				d=frnd(4)+1
-				while not done and c<4 do
-					nx=ce.x+dirx[d]
-					ny=ce.y+diry[d]
-					if istileopen(nx,ny) then
-						done=true
-						ce.x,ce.y=nx,ny
-					end
-					d=d%4+1
-					c+=1
-				end
-			elseif ce.type==ETYPE_BLOB then
+		if ce.type==ETYPE_SHROOM then
+			if ce.state==ESTATE_IDLE then
+				map_moverandom(ce)
+				if map_distp(ce)<3 then ce.state=ESTATE_CHASING end
+			elseif ce.state==ESTATE_CHASING then
+				map_moveatplayer(ce)
 			end
 		end
+
+		-- attack
+		-- if cantargetplayer(ce) then
+		-- 	php-=ce.atk
+		-- 	ef_flash(8)
+		-- 	goto continue
+		-- end
 
 		::continue::
 		ce.turn+=1
@@ -411,11 +411,12 @@ end
 
 function drawenemies()
 	for ce in all(e) do
+		ex,ey=(ce.x-1)*8,(ce.y-1)*8
 		-- todo: cleanup tokens here
 		-- shroom
 		if ce.type==ETYPE_SHROOM then
 			pal(1,ce.c)
-			spr(ce.s[flr(ce.t/40)%#ce.s+1],(ce.x-1)*8,(ce.y-1)*8)
+			spr(ce.s[flr(ce.t/40)%#ce.s+1],ex,ey)
 			pal()
 		-- eyeball
 		elseif ce.type==ETYPE_EYEBALL then
@@ -441,6 +442,8 @@ function drawenemies()
 			spr(ce.s[flr(ce.t/40)%#ce.s+1],(ce.x-1)*8,(ce.y-1)*8)
 			pal()
 		end
+
+		if ce.state==ESTATE_CHASING then print('!',ex+3,ey-8,10) end
 	end
 end
 
@@ -627,7 +630,7 @@ function generatemap()
 			-- map edge
 			if x==1 or x==mw or y==1 or y==mh then tile=16
 			-- wall
-			elseif flr(rnd(100))<20 then tile=16
+			-- elseif flr(rnd(100))<20 then tile=16
 			-- floor
 			else
 				tile=1
@@ -638,7 +641,7 @@ function generatemap()
 	end
 
 	-- place enemies
-	num=rndrng(5,9)
+	-- num=rndrng(5,9)
 	num=1
 	e={}
 	for i=1,num do
@@ -646,7 +649,7 @@ function generatemap()
 		done=false
 		while done==false do
 			loc=rndmapcoord()
-			if istileopen(loc.x,loc.y) and mapdist(loc.x,loc.y,px,py)> 3 then
+			if map_istileopen(loc.x,loc.y) and map_distp(loc)> 3 then
 				enemy.x,enemy.y=loc.x,loc.y
 				done=true
 			end
@@ -661,7 +664,7 @@ function generatemap()
 	cnt=0
 	while done==false do
 		exit=rndmapcoord()
-		if istileopen(exit.x,exit.y)==true and mapdist(exit.x,exit.y,px,py)>tdist then
+		if map_istileopen(exit.x,exit.y)==true and map_distp(exit)>tdist then
 			done=true
 		end
 		cnt+=1
@@ -691,7 +694,7 @@ function prettifymap()
 	end
 end
 
-function istileopen(x,y)
+function map_istileopen(x,y)
 	tile=mget(x,y)
 	-- invalid tile
 	if tile==nil then return false end
@@ -707,12 +710,39 @@ function istileopen(x,y)
 	return true
 end
 
-function mapdistcard(x1,y1,x2,y2)
- res=-1
- if y1==y2 then res=abs(x1-x2) end
- if x1==x2 then res=abs(y1-y2) end
- return res
+function map_moverandom(e)
+	done,c=false,0
+	d=frnd(4)+1
+	while not done and c<4 do
+		nx=e.x+dirx[d]
+		ny=e.y+diry[d]
+		if map_istileopen(nx,ny) then
+			done=true
+			e.x,e.y=nx,ny
+		end
+		d=d%4+1
+		c+=1
+	end
 end
+
+function map_moveatplayer(e)
+	dx,dy=abs(px-e.x),abs(py-e.y)
+	if dx>dy then
+end
+
+function map_distp(e)
+	-- Chebyshev distance from enemy to player
+	res=max(abs(px-e.x),abs(py-e.y))
+	log('chebyshev='..res)
+	return res
+end
+
+-- function map_distcard(x1,y1,x2,y2)
+--  res=-1
+--  if y1==y2 then res=abs(x1-x2) end
+--  if x1==x2 then res=abs(y1-y2) end
+--  return res
+-- end
 
 function cantargetplayer(e)
 	res=false
@@ -726,23 +756,8 @@ function cantargetplayer(e)
 	return res
 end
 
-function isplayerattile(x,y)
+function map_isplayerattile(x,y)
 	return x==px and y==py
-end
-
-function mapdist(x1,y1,x2,y2)
-	-- bounds
-	if x1<1 or y1<1 or x1>mw or y1>mh then return nill end
-	if x2<1 or y2<1 or x2>mw or y2>mh then return nill end
-
-	distx,disty=abs(x1-x2),abs(y1-y2)
-	dist=distx+disty
-	logl(2,
-		x1..','..y1..'  '..
-		x2..','..y2..'  '..
-		'dist '..distx..','..disty..'='..dist
-	)
-	return dist
 end
 
 function turn(dx,dy)
@@ -756,6 +771,7 @@ function turn(dx,dy)
 	end
 
 	if advanced then
+		updatedistmap()
 		updateenemies()
 		levelturn+=1
 	end
@@ -819,9 +835,8 @@ function moveplayer(dx,dy)
 end
 
 function attack_pe(ce,dx,dy)
-	atk=4
-	ce.hp-=atk
-	s='player hits enemy for '..atk
+	ce.hp-=patk
+	s='player hits enemy for '..patk
 	if ce.hp<=0 then
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
@@ -841,26 +856,27 @@ end
 function newenemy()
 	-- actturn=act every x turn
 	choice=frnd(5)
-	choice=0
+	choice=2
 	-- todo: cleanup tokens here
 	if choice==0 then -- ghost
-		ne={type=ETYPE_GHOST,n='ghost',mhp=10,hp=10,actturn=2,atk=10,s={48,49},c=7}
+		ne={type=ETYPE_GHOST,n='ghost',mhp=4,hp=4,atk=1,s={48,49},c=7}
 	elseif choice==1 then -- blob
 		cs={8,11,12,10}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_BLOB,n='blob',mhp=8,hp=8,atk=2,s={50,51},c=c}
+		ne={type=ETYPE_BLOB,n='blob',mhp=4,hp=4,atk=1,s={50,51},c=c}
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=12,hp=12,atk=2,s={52,53},c=c}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c}
 	elseif choice==3 then -- eyeball
-		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,rng=2,s={54,55,56,57},c=0}
+		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
 	elseif choice==4 then -- bapple
-		ne={type=ETYPE_BAPPLE,n='bapple',mhp=12,hp=12,atk=2,s={38,39},c=0}
+		ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
 	end
 	ne.t=frnd(25)
 	ne.turn=1
+	ne.state=ESTATE_IDLE
 	return ne
 end
 
