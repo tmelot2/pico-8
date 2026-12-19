@@ -727,7 +727,7 @@ end
 
 function map_moveatplayer(e)
 	dx,dy=abs(px-e.x),abs(py-e.y)
-	if dx>dy then
+	-- if dx>dy then
 end
 
 function map_distp(e)
@@ -771,7 +771,7 @@ function turn(dx,dy)
 	end
 
 	if advanced then
-		updatedistmap()
+		-- updatedistmap()
 		updateenemies()
 		levelturn+=1
 	end
