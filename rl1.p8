@@ -52,8 +52,8 @@ cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
 -- player menu
 pmenu={
 	split("l1,l2"), -- l
-	split("r1,r2"), -- r
-	split("u1,u2"), -- u
+	split("bag"), -- r
+	split("target"), -- u
 	split("wait,cancel")  -- d
 }
 -- states: 0=closed, 1=open
@@ -457,8 +457,9 @@ function drawpmenu()
 	for i=1,#pmenu do
 		local pmd=pmenu[i]
 		for j=1,#pmd do
-			local mx=(10*dirx[i])+x+(j*12)*dirx[i]
-			local my=(10*diry[i])+y-1+(j*8)*diry[i]
+			local xdir,ydir=dirx[i],diry[i]
+			local mx=(10*xdir)+x+(j*12)*xdir
+			local my=(10*ydir)+y-1+(j*8)*ydir
 			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
 			outlinetext(pmd[j],mx,my,c,0)
 		end
