@@ -21,11 +21,13 @@ t=1
 dirx=split("-1,1,0,0")
 diry=split("0,0,-1,1")
 
--- Campaign
+-- Game
 levels=4
 cl=1
 totalturns=0
 levelturn=1
+fupdate=updategame
+fdraw=drawgame
 -- Map
 tt_floor=split("1,2,7,8,9,10,11,12,26")
 tt_wall={16}
@@ -83,77 +85,25 @@ PTYPE_PE_FIGHT_KILL=3
 function _init()
 	printh('','./log.txt',true)
 
+	fupdate=updategame
+	fdraw=drawgame
+
 	loadlevel()
 end
 
 function _update60()
-	updateeffects()
-	updateparticles()
-	animate()
-	if pmenustate==1 then updatepmenu() end
-
-	input()
-
-	t+=1
-	for ce in all(e) do
-		ce.t+=1
-	end
+	fupdate()
 end
 
 function _draw()
-	cls(0)
-
-	print(t,20,20,7)
-
-	update_back_buffer()
-	-- Render back buffer
-	memcpy(SCREEN,BACK,SIZE)
-
-	camera(flr(cx)-64,flr(cy)-64)
-
-	drawmap()
-	drawparticles()
-	drawenemies()
-	camera()
-
-	-- camera(-(px-1)*8,-(py-1)*8)
-	-- camera((px-1)*8-60-4,(py-1)*8-60-4)
-	f=(t\6)%6
-	fx,fy=10,35
-	fy+=3*sin(t/160)
-	draw_glow(fx+5,fy+5,t,1256)
-	circ(fx+4,fy+4,5,0)
-	circ(fx+5,fy+5,5,0)
-	circ(fx+4,fy+5,5,0)
-	circ(fx+5,fy+4,5,0)
-	-- circ(fx+5,fy+5,6,7)
-	sspr(50-f*10,64,10,10,fx,fy,10,10)
-	emit_orb(fx,fy)
-	draw_sheen(fx,fy,t,0,0)
-	draw_parts()
-	update_parts()
-	if bb<=0 then
-		burst(fx+rndrng(3,6),fy+rndrng(3,6),20)
-		bb=rndrng(30,400)
-	else
-		bb-=1
-	end
-	-- print('bb='..bb,40,40)
-
-	drawplayer()
-
-	drawui()
-	if pmenustate==1 then drawpmenu() end
-	ef_drawflash()
-
-	-- drawdebug()
+	fdraw()
 end
-bb=100
 
 ----------------------------
 ----------------------------
 ----------------------------
 ----------------------------
+bb=100
 parts={}
 ramp={7,10,9,8,2}
 
@@ -299,7 +249,21 @@ end
 ----------------------------
 
 -->8
--- update
+--update
+function updategame()
+	updateeffects()
+	updateparticles()
+	animate()
+	if pmenustate==1 then updatepmenu() end
+
+	input()
+
+	t+=1
+	for ce in all(e) do
+		ce.t+=1
+	end
+end
+
 function updateparticles()
 	for cp in all(p) do
 		cp.x+=cp.vx
@@ -358,7 +322,56 @@ function updatepmenu()
 end
 
 -->8
--- draw
+--draw
+function drawgame()
+	cls(0)
+
+	print(t,20,20,7)
+
+	update_back_buffer()
+	-- Render back buffer
+	memcpy(SCREEN,BACK,SIZE)
+
+	camera(flr(cx)-64,flr(cy)-64)
+
+	drawmap()
+	drawparticles()
+	drawenemies()
+	camera()
+
+	-- camera(-(px-1)*8,-(py-1)*8)
+	-- camera((px-1)*8-60-4,(py-1)*8-60-4)
+	f=(t\6)%6
+	fx,fy=10,35
+	fy+=3*sin(t/160)
+	draw_glow(fx+5,fy+5,t,1256)
+	circ(fx+4,fy+4,5,0)
+	circ(fx+5,fy+5,5,0)
+	circ(fx+4,fy+5,5,0)
+	circ(fx+5,fy+4,5,0)
+	-- circ(fx+5,fy+5,6,7)
+	sspr(50-f*10,64,10,10,fx,fy,10,10)
+	emit_orb(fx,fy)
+	draw_sheen(fx,fy,t,0,0)
+	draw_parts()
+	update_parts()
+	if bb<=0 then
+		burst(fx+rndrng(3,6),fy+rndrng(3,6),20)
+		bb=rndrng(30,400)
+	else
+		bb-=1
+	end
+	-- print('bb='..bb,40,40)
+
+	drawplayer()
+
+	drawui()
+	if pmenustate==1 then drawpmenu() end
+	ef_drawflash()
+
+	-- drawdebug()
+end
+
 function drawmap()
 	-- Tiles
 	for x=1,mw do
@@ -508,6 +521,11 @@ function drawspeech()
 		spr(19,x+2,y+1)
 		pal()
 	end
+end
+
+function drawgameover()
+	cls(8)
+	print('you died',40,40,0)
 end
 
 function drawdebug()
@@ -743,7 +761,7 @@ function turn(dx,dy)
 	end
 
 	if php<=0 then
-		gameover=true
+		gameover()
 	end
 
 	log('end turn '..origturn)
@@ -826,7 +844,7 @@ function newenemy()
 	choice=0
 	-- todo: cleanup tokens here
 	if choice==0 then -- ghost
-		ne={type=ETYPE_GHOST,n='ghost',mhp=10,hp=10,actturn=2,atk=1,s={48,49},c=7}
+		ne={type=ETYPE_GHOST,n='ghost',mhp=10,hp=10,actturn=2,atk=10,s={48,49},c=7}
 	elseif choice==1 then -- blob
 		cs={8,11,12,10}
 		c=cs[frnd(#cs)+1]
@@ -846,6 +864,12 @@ function newenemy()
 	return ne
 end
 
+function gameover()
+	fdraw=drawgameover
+end
+
+-->8
+--input
 function input()
 	if pmenustate==0 then
 		gameinput()
