@@ -49,6 +49,17 @@ p={}
 -- Camera
 cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
 -- UI
+-- player menu
+pmenu={
+	split("l1,l2"), -- l
+	split("r1,r2"), -- r
+	split("u1,u2"), -- u
+	split("wait,cancel")  -- d
+}
+-- states: 0=closed, 1=open
+pmenustate=0
+pmenudir=0
+pmenuidx=0
 -- Speech
 speech=''
 -- Debug
@@ -77,6 +88,7 @@ function _update60()
 	updateeffects()
 	updateparticles()
 	animate()
+	if pmenustate==1 then updatepmenu() end
 
 	input()
 
@@ -129,6 +141,7 @@ function _draw()
 	drawplayer()
 
 	drawui()
+	if pmenustate==1 then drawpmenu() end
 	ef_drawflash()
 
 	drawdebug()
@@ -324,6 +337,9 @@ function updateenemies()
 	end
 end
 
+function updatepmenu()
+end
+
 -->8
 -- draw
 function drawmap()
@@ -423,6 +439,32 @@ function drawui()
 	drawspeech()
 end
 
+function drawpmenu()
+	local x,y=63+4,63+4
+	local w,h=50,30
+	local halfw,halfh=w\2,h\2
+	-- rect(x-halfw,y-halfh,x+halfw,y+halfh,7)
+	outlinetext("⬆️",x-2,y-11,7,0)
+	outlinetext("⬇️",x-2,y+9,7,0)
+	outlinetext("⬅️",x-13,y-1,7,0)
+	outlinetext("➡️",x+8,y-1,7,0)
+
+	-- for i,pm in ipairs(pmenuup) do
+	-- 	if pmenusel==pm then c=9 else c=7 end
+	-- 	outlinetext(pm,x-2,y-12-8*i,c,0)
+	-- end
+
+	for i=1,#pmenu do
+		local pmd=pmenu[i]
+		for j=1,#pmd do
+			local mx=(10*dirx[i])+x+(j*12)*dirx[i]
+			local my=(10*diry[i])+y-1+(j*8)*diry[i]
+			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
+			outlinetext(pmd[j],mx,my,c,0)
+		end
+	end
+end
+
 function drawspeech()
 	if speech~='' then
 		local x=118-(5*#speech)-10
@@ -439,6 +481,8 @@ function drawdebug()
 	print(lastdebug,0,106,7)
 	print('p '..px..','..py,0,112,7)
 	print(stat(),10,10)
+	print('pmenudir='..pmenudir)
+	print('pmenuidx='..pmenuidx)
 end
 
 function ospr(n,x,y,c,w,h,fx,fy)
@@ -452,6 +496,14 @@ function ospr(n,x,y,c,w,h,fx,fy)
   end
   pal()
   spr(n,x,y,w or 1,h or 1,fx,fy)
+end
+
+function outlinetext(s,x,y,c,oc)
+	print(s,x-1,y,oc)
+	print(s,x+1,y,oc)
+	print(s,x,y-1,oc)
+	print(s,x,y+1,oc)
+	print(s,x,y,c)
 end
 
 -->8
@@ -725,15 +777,56 @@ function newenemy()
 end
 
 function input()
+	if pmenustate==0 then
+		gameinput()
+	elseif pmenustate==1 then
+		pmenuinput()
+	end
+end
+
+function gameinput()
 	for i=0,3 do
 		if btnp(i) then turn(dirx[i+1], diry[i+1]) end
-		-- if btnp(i) then moveplayer(dirx[i+1], diry[i+1]) end
 	end
-	if btnp(4) then loadlevel() end -- o
-	if btnp(5) then
+	if btn(4) then -- o
+		pmenustate=1
+	end
+	if btnp(5) then -- x
 		turn(0,0)
-	end -- x
-	if btnp() == 0 then button='' end -- d
+	end
+end
+
+function pmenuinput()
+	for i=0,3 do -- dirs
+		if btnp(i) then
+			if pmenudir==0 then -- first dir choice
+				pmenudir=i+1
+				pmenuidx=1
+			elseif i+1~=pmenudir then -- changed dir choice
+				pmenudir=i+1
+				pmenuidx=1
+			elseif #pmenu[i+1]>pmenuidx then -- same dir choice
+				pmenuidx+=1
+			end
+		end
+	end
+	if not btn(4) then -- o
+		-- execute selected menu item
+		-- left
+		if pmenudir==1 then end
+		-- right
+		if pmenudir==2 then end
+		-- up
+		if pmenudir==3 then end
+		-- down
+		if pmenudir==4 then
+			-- wait
+			if pmenuidx==1 then turn(0,0) end
+		end
+
+		-- reset menu state to close
+		pmenudir,pmenustate=0,0
+	end
 end
 
 -->8
