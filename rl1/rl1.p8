@@ -7,6 +7,11 @@ __lua__
 -- - Fuzzy fog of war (Qud-like, but for walls too, different classes have better memory)
 -- - Alternate hunger mechanic? Maybe the level gets more fucked up or?
 --
+-- Token Cleanup
+-- - Think I should make functions for things by default, like (is a wall?), and then later during
+--   cleanup count the callers to see if we actually saved tokens. Can write a simple Python script
+--   to automatically count callers for all functions, easy.
+--
 -- Todo
 -- [ ] Redo tabs to update, draw, etc
 -- [ ] dir{} trick
@@ -31,8 +36,8 @@ fdraw=drawgame
 -- Map
 tt_floor=split("1,2,7,8,9,10,11,12,26")
 tt_wall={16}
-mw,mh=13,8
--- mw,mh=7,7
+-- mw,mh=13,8
+mw,mh=7,7
 ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
@@ -689,7 +694,7 @@ function prettifymap()
 	end
 end
 
-function map_istileopen(x,y)
+function map_istileopen(x,y,excludeplayer)
 	tile=mget(x,y)
 	-- invalid tile
 	if tile==nil then return false end
@@ -720,7 +725,17 @@ function map_moverandom(e)
 	end
 end
 
+function map_isnexttoplayer(x,y)
+	if x==px and (y==py+1 or y==py-1) or
+		 y==py and (x==px+1 or x==px-1) then
+		 	return true
+	else
+		return false
+	end
+end
+
 function map_moveatplayer(e)
+	-- build list of choices
 	ex,ey=e.x,e.y
 	choices={}
 	for i=1,4 do
@@ -735,7 +750,8 @@ function map_moveatplayer(e)
 	end
 	if #choices==0 then return end
 
-	lowestv,lowesti=999,0
+	-- choose lowest distance
+	lowestv=999
 	nx,ny=-1,-1
 	for i=1,#choices do
 		c=choices[i]
@@ -781,6 +797,7 @@ function map_isinbounds(x,y)
 end
 
 function generatedistmap()
+	-- non recursive bfs dist map
 	distmap={}
 	for x=1,mw do
 		distmap[x]={}
@@ -939,21 +956,6 @@ function updateenemies()
 		if ce.gameupdate ~= nil then
 			ce.gameupdate(ce)
 		end
-		-- if ce.type==ETYPE_SHROOM then
-		-- 	if ce.state==ESTATE_IDLE then
-		-- 		map_moverandom(ce)
-		-- 		if map_distp(ce)<3 then ce.state=ESTATE_CHASING end
-		-- 	elseif ce.state==ESTATE_CHASING then
-		-- 		map_moveatplayer(ce)
-		-- 	end
-		-- end
-
-		-- attack
-		-- if cantargetplayer(ce) then
-		-- 	php-=ce.atk
-		-- 	ef_flash(8)
-		-- 	goto continue
-		-- end
 
 		::continue::
 		ce.turn+=1
@@ -966,7 +968,9 @@ function updateenemy_standard(e)
 		map_moverandom(e)
 		if map_distp(e)<10 then e.state=ESTATE_CHASING end
 	elseif state==ESTATE_CHASING then
-		map_moveatplayer(e)
+		if not map_isnexttoplayer(e.x,e.y) then
+			map_moveatplayer(e)
+		end
 	end
 end
 
