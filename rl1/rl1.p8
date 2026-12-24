@@ -36,7 +36,7 @@ mw,mh=7,7
 ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
-distmap={}
+distmap={} showdistmap=false
 -- Player
 px,py=2,2 --world coords
 pf=1 --facing false=left, true=right
@@ -57,7 +57,7 @@ cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
 -- UI
 -- player menu
 pmenu={
-	split("l1,l2"), -- l
+	split("dm,l2"), -- l
 	split("bag"), -- r
 	split("target"), -- u
 	split("wait,cancel")  -- d
@@ -116,146 +116,146 @@ end
 ----------------------------
 ----------------------------
 ----------------------------
-bb=100
-parts={}
-ramp={7,10,9,8,2}
+-- bb=100
+-- parts={}
+-- ramp={7,10,9,8,2}
 
-function add_part(x,y,dx,dy,life,kind)
- add(parts,{x=x,y=y,dx=dx,dy=dy,life=life,max=life,kind=kind})
-end
+-- function add_part(x,y,dx,dy,life,kind)
+--  add(parts,{x=x,y=y,dx=dx,dy=dy,life=life,max=life,kind=kind})
+-- end
 
--- call every frame for each orb (x,y = top-left of the 10x10 sprite)
-function emit_orb(x,y)
- if rnd()<.25 then
-  local a=rnd()
-  add_part(x+5+cos(a)*4,y+5+sin(a)*4,
-   (rnd()-.5)*.2,-.2-rnd(.3),20+rnd(15),0)
- end
- if rnd()<.03 then
-  add_part(x+1+rnd(8),y+1+rnd(8),0,0,8,1)
- end
-end
+-- -- call every frame for each orb (x,y = top-left of the 10x10 sprite)
+-- function emit_orb(x,y)
+--  if rnd()<.25 then
+--   local a=rnd()
+--   add_part(x+5+cos(a)*4,y+5+sin(a)*4,
+--    (rnd()-.5)*.2,-.2-rnd(.3),20+rnd(15),0)
+--  end
+--  if rnd()<.03 then
+--   add_part(x+1+rnd(8),y+1+rnd(8),0,0,8,1)
+--  end
+-- end
 
--- call when the orb is collected (cx,cy = orb center)
-function burst(cx,cy,n)
- for i=1,n do
-  local a,s=rnd(),.3+rnd(1.5)
-  add_part(cx,cy,cos(a)*s,sin(a)*s,10+rnd(10),0)
- end
-end
+-- -- call when the orb is collected (cx,cy = orb center)
+-- function burst(cx,cy,n)
+--  for i=1,n do
+--   local a,s=rnd(),.3+rnd(1.5)
+--   add_part(cx,cy,cos(a)*s,sin(a)*s,10+rnd(10),0)
+--  end
+-- end
 
-function update_parts()
- for p in all(parts) do
-	local cx,cy=curl(p.x,p.y,t)
-	local k=2.2*(1-p.life/p.max)   -- swirl grows as the ember ages
-  -- p.x+=p.dx
-  -- p.y+=p.dy
-	p.x+=p.dx+cx*k
-	p.y+=p.dy+cy*k
-  p.dy-=.01
-  p.dx*=.96
-  p.life-=1
-  if p.life<=0 then del(parts,p) end
- end
-end
+-- function update_parts()
+--  for p in all(parts) do
+-- 	local cx,cy=curl(p.x,p.y,t)
+-- 	local k=2.2*(1-p.life/p.max)   -- swirl grows as the ember ages
+--   -- p.x+=p.dx
+--   -- p.y+=p.dy
+-- 	p.x+=p.dx+cx*k
+-- 	p.y+=p.dy+cy*k
+--   p.dy-=.01
+--   p.dx*=.96
+--   p.life-=1
+--   if p.life<=0 then del(parts,p) end
+--  end
+-- end
 
-function draw_parts()
- for p in all(parts) do
-  local x,y=flr(p.x),flr(p.y)
-  if p.kind==1 then
-   if p.life>2 then
-    pset(x,y,7)
-    if p.life>4 then
-     pset(x-1,y,10) pset(x+1,y,10)
-     pset(x,y-1,10) pset(x,y+1,10)
-    end
-   end
-  else
-   local k=1-p.life/p.max
-   pset(x,y,ramp[1+flr(k*#ramp)])
-  end
- end
-end
+-- function draw_parts()
+--  for p in all(parts) do
+--   local x,y=flr(p.x),flr(p.y)
+--   if p.kind==1 then
+--    if p.life>2 then
+--     pset(x,y,7)
+--     if p.life>4 then
+--      pset(x-1,y,10) pset(x+1,y,10)
+--      pset(x,y-1,10) pset(x,y+1,10)
+--     end
+--    end
+--   else
+--    local k=1-p.life/p.max
+--    pset(x,y,ramp[1+flr(k*#ramp)])
+--   end
+--  end
+-- end
 
-function draw_glow(cx,cy,t,seed)
- local p=sin((t+seed)/160)
- local r=5+p*4
- -- outer: 1 pixel in 8, dark purple
- -- fillp(0b0111111111011111.1)
- fillp(0b0111111111111111.1)
- circfill(cx,cy,r+4,2)
- -- middle: 1 pixel in 4, red (even grid)
- -- fillp(0b0101111101011111.1)
- fillp(0b0111111111011111.1)
- circfill(cx,cy,r+2,8)
- -- inner: checker, orange
- -- fillp(0b1010010110100101.1)
- fillp(0b0101111101011111.1)
- circfill(cx,cy,r-1,9)
- fillp()
-end
+-- function draw_glow(cx,cy,t,seed)
+--  local p=sin((t+seed)/160)
+--  local r=5+p*4
+--  -- outer: 1 pixel in 8, dark purple
+--  -- fillp(0b0111111111011111.1)
+--  fillp(0b0111111111111111.1)
+--  circfill(cx,cy,r+4,2)
+--  -- middle: 1 pixel in 4, red (even grid)
+--  -- fillp(0b0101111101011111.1)
+--  fillp(0b0111111111011111.1)
+--  circfill(cx,cy,r+2,8)
+--  -- inner: checker, orange
+--  -- fillp(0b1010010110100101.1)
+--  fillp(0b0101111101011111.1)
+--  circfill(cx,cy,r-1,9)
+--  fillp()
+-- end
 
-function draw_glow_textured(cx,cy,t,seed)
- local p=sin((t+seed)/90)
- local r=8+p*1
- -- outer: 1 pixel in 4, dark purple
- fillp(0b0111110111110111.1)
- circfill(cx,cy,r+4,2)
- -- middle: 1 pixel in 4, offset, red
- fillp(0b1101111101111101.1)
- circfill(cx,cy,r+2,8)
- -- inner: checker (1 in 2), orange
- fillp(0b1010010110100101.1)
- circfill(cx,cy,r-1,9)
- fillp()
-end
+-- function draw_glow_textured(cx,cy,t,seed)
+--  local p=sin((t+seed)/90)
+--  local r=8+p*1
+--  -- outer: 1 pixel in 4, dark purple
+--  fillp(0b0111110111110111.1)
+--  circfill(cx,cy,r+4,2)
+--  -- middle: 1 pixel in 4, offset, red
+--  fillp(0b1101111101111101.1)
+--  circfill(cx,cy,r+2,8)
+--  -- inner: checker (1 in 2), orange
+--  fillp(0b1010010110100101.1)
+--  circfill(cx,cy,r-1,9)
+--  fillp()
+-- end
 
-function pot(x,y,t)
- return sin(x*.03+t*.002)*cos(y*.04-t*.003)
-      + sin((x+y)*.05+t*.004)*.5
-end
+-- function pot(x,y,t)
+--  return sin(x*.03+t*.002)*cos(y*.04-t*.003)
+--       + sin((x+y)*.05+t*.004)*.5
+-- end
 
-function curl(x,y,t)
- local e=1
- local dx=(pot(x+e,y,t)-pot(x-e,y,t))/(2*e)
- local dy=(pot(x,y+e,t)-pot(x,y-e,t))/(2*e)
- return dy,-dx   -- vx,vy
-end
+-- function curl(x,y,t)
+--  local e=1
+--  local dx=(pot(x+e,y,t)-pot(x-e,y,t))/(2*e)
+--  local dy=(pot(x,y+e,t)-pot(x,y-e,t))/(2*e)
+--  return dy,-dx   -- vx,vy
+-- end
 
-function draw_sheen(x,y,t,seed,o)
- local cycle=520   -- ticks between sheens
- local s_end=56    -- small pass ends (matches g_start)
- local s_spd=.4    -- small pass speed
- local s_w=1       -- small pass half-width: 2 wide
- local g_start=56  -- glint starts
- local g_end=78    -- glint ends
- local g_spd=1.2   -- glint speed
- local g_w=2       -- glint half-width
- local g_core=1.5  -- white core half-width: 3 wide
- local gap=2.5     -- trailing line distance
- local lead=2.5    -- leading dark line distance
- local trail_w=.5  -- lead/trail line width
- local core=7      -- core color
- local edge=12     -- edge color
- local lead_c=2    -- leading contrast color
- local flash=66    -- whole orb white for 1 frame (1 tick past center)
+-- function draw_sheen(x,y,t,seed,o)
+--  local cycle=520   -- ticks between sheens
+--  local s_end=56    -- small pass ends (matches g_start)
+--  local s_spd=.4    -- small pass speed
+--  local s_w=1       -- small pass half-width: 2 wide
+--  local g_start=56  -- glint starts
+--  local g_end=78    -- glint ends
+--  local g_spd=1.2   -- glint speed
+--  local g_w=2       -- glint half-width
+--  local g_core=1.5  -- white core half-width: 3 wide
+--  local gap=2.5     -- trailing line distance
+--  local lead=2.5    -- leading dark line distance
+--  local trail_w=.5  -- lead/trail line width
+--  local core=7      -- core color
+--  local edge=12     -- edge color
+--  local lead_c=2    -- leading contrast color
+--  local flash=66    -- whole orb white for 1 frame (1 tick past center)
 
- local s=(t-o)%cycle
- if s>=g_end or s>=s_end and s<g_start then return end
- local b=s>=g_start
- local fl=s==flash
- local p,w=s*s_spd-2,s_w
- if b then p,w=(s-g_start)*g_spd-2,g_w end
- local f=flr((t+seed)/4)%6*10
- for j=0,9 do for i=0,9 do
-  local d=i+j-p
-  if fl or abs(d)<w or b and (abs(d+gap)<trail_w or abs(d-lead)<trail_w) then
-   if sget(f+i,64+j)>(fl and 0 or 2) then
-    pset(x+i,y+j,fl and core or b and abs(d-lead)<trail_w and lead_c or b and abs(d)>=g_core and edge or core)
-   end
-  end
- end end
-end
+--  local s=(t-o)%cycle
+--  if s>=g_end or s>=s_end and s<g_start then return end
+--  local b=s>=g_start
+--  local fl=s==flash
+--  local p,w=s*s_spd-2,s_w
+--  if b then p,w=(s-g_start)*g_spd-2,g_w end
+--  local f=flr((t+seed)/4)%6*10
+--  for j=0,9 do for i=0,9 do
+--   local d=i+j-p
+--   if fl or abs(d)<w or b and (abs(d+gap)<trail_w or abs(d-lead)<trail_w) then
+--    if sget(f+i,64+j)>(fl and 0 or 2) then
+--     pset(x+i,y+j,fl and core or b and abs(d-lead)<trail_w and lead_c or b and abs(d)>=g_core and edge or core)
+--    end
+--   end
+--  end end
+-- end
 ----------------------------
 ----------------------------
 ----------------------------
@@ -295,29 +295,6 @@ function updateeffects()
 	end
 end
 
-function updateenemies()
-	for ce in all(e) do
-		if ce.type==ETYPE_SHROOM then
-			if ce.state==ESTATE_IDLE then
-				map_moverandom(ce)
-				if map_distp(ce)<3 then ce.state=ESTATE_CHASING end
-			elseif ce.state==ESTATE_CHASING then
-				map_moveatplayer(ce)
-			end
-		end
-
-		-- attack
-		-- if cantargetplayer(ce) then
-		-- 	php-=ce.atk
-		-- 	ef_flash(8)
-		-- 	goto continue
-		-- end
-
-		::continue::
-		ce.turn+=1
-	end
-end
-
 function updatepmenu()
 end
 
@@ -328,39 +305,40 @@ function drawgame()
 
 	print(t,20,20,7)
 
-	update_back_buffer()
+	-- update_back_buffer()
 	-- Render back buffer
-	memcpy(SCREEN,BACK,SIZE)
+	-- memcpy(SCREEN,BACK,SIZE)
 
 	camera(flr(cx)-64,flr(cy)-64)
 
 	drawmap()
+	if showdistmap then drawdistmap() end
 	drawparticles()
 	drawenemies()
 	camera()
 
 	-- camera(-(px-1)*8,-(py-1)*8)
 	-- camera((px-1)*8-60-4,(py-1)*8-60-4)
-	f=(t\6)%6
-	fx,fy=10,35
-	fy+=3*sin(t/160)
-	draw_glow(fx+5,fy+5,t,1256)
-	circ(fx+4,fy+4,5,0)
-	circ(fx+5,fy+5,5,0)
-	circ(fx+4,fy+5,5,0)
-	circ(fx+5,fy+4,5,0)
-	-- circ(fx+5,fy+5,6,7)
-	sspr(50-f*10,64,10,10,fx,fy,10,10)
-	emit_orb(fx,fy)
-	draw_sheen(fx,fy,t,0,0)
-	draw_parts()
-	update_parts()
-	if bb<=0 then
-		burst(fx+rndrng(3,6),fy+rndrng(3,6),20)
-		bb=rndrng(30,400)
-	else
-		bb-=1
-	end
+	-- f=(t\6)%6
+	-- fx,fy=10,35
+	-- fy+=3*sin(t/160)
+	-- draw_glow(fx+5,fy+5,t,1256)
+	-- circ(fx+4,fy+4,5,0)
+	-- circ(fx+5,fy+5,5,0)
+	-- circ(fx+4,fy+5,5,0)
+	-- circ(fx+5,fy+4,5,0)
+	-- -- circ(fx+5,fy+5,6,7)
+	-- sspr(50-f*10,64,10,10,fx,fy,10,10)
+	-- emit_orb(fx,fy)
+	-- draw_sheen(fx,fy,t,0,0)
+	-- draw_parts()
+	-- update_parts()
+	-- if bb<=0 then
+	-- 	burst(fx+rndrng(3,6),fy+rndrng(3,6),20)
+	-- 	bb=rndrng(30,400)
+	-- else
+	-- 	bb-=1
+	-- end
 	-- print('bb='..bb,40,40)
 
 	drawplayer()
@@ -541,14 +519,28 @@ function drawdebug()
 	print(stat(),100,120)
 end
 
+function drawdistmap()
+	distpal={11,10,9,8}
+	numperband=2
+	for x=1,mw do
+		for y=1,mh do
+			if distmap[x][y] then
+				d=distmap[x][y]
+				local color=distpal[mid(1,ceil(d/numperband),#distpal)]
+				print(distmap[x][y],(x-1)*8+2,(y-1)*8+1,color)
+			end
+		end
+	end
+end
+
 function ospr(n,x,y,c,w,h,fx,fy)
   for i=1,15 do pal(i,c) end
   for dx=-1,1 do
-    for dy=-1,1 do
-      if dx!=0 or dy!=0 then
-        spr(n,x+dx,y+dy,w or 1,h or 1,fx,fy)
-      end
-    end
+	for dy=-1,1 do
+	  if dx!=0 or dy!=0 then
+		spr(n,x+dx,y+dy,w or 1,h or 1,fx,fy)
+	  end
+	end
   end
   pal()
   spr(n,x,y,w or 1,h or 1,fx,fy)
@@ -614,7 +606,7 @@ end
 -->8
 --game
 function loadlevel()
-	cleardrippy()
+	--cleardrippy()
 	generatemap()
 	prettifymap()
 	levelturn=1
@@ -630,7 +622,8 @@ function generatemap()
 			-- map edge
 			if x==1 or x==mw or y==1 or y==mh then tile=16
 			-- wall
-			-- elseif flr(rnd(100))<20 then tile=16
+			elseif flr(rnd(100))<20 then tile=16
+			-- elseif flr(rnd(100))<11 then tile=16
 			-- floor
 			else
 				tile=1
@@ -673,6 +666,8 @@ function generatemap()
 
 	-- place spawn
 	px,py=2,2
+
+	generatedistmap()
 end
 
 function prettifymap()
@@ -727,7 +722,6 @@ end
 
 function map_moveatplayer(e)
 	dx,dy=abs(px-e.x),abs(py-e.y)
-	-- if dx>dy then
 end
 
 function map_distp(e)
@@ -760,6 +754,43 @@ function map_isplayerattile(x,y)
 	return x==px and y==py
 end
 
+function generatedistmap()
+	distmap={}
+	for x=1,mw do
+		distmap[x]={}
+		-- for y=1,mh do
+			-- distmap[x][y]=0
+		-- end
+	end
+	q={{x=px,y=py,d=0}}
+	v={[py*mw+px]=1}
+	depth=0
+	done=false
+	while not done do
+		local tx,ty,td=q[1].x,q[1].y,q[1].d
+		deli(q,1)
+		for i=1,4 do
+			local ntx,nty=tx+dirx[i],ty+diry[i]
+			-- bounds check
+			if ntx>0 and ntx<=mw and nty>0 and nty<=mh then
+				-- visited check
+				if not v[nty*mw+ntx] then
+					-- wall check
+					if not fget(mget(ntx,nty),0) then
+						add(q,{x=ntx,y=nty,d=td+1})
+					end
+				end
+				v[nty*mw+ntx]=1
+			end
+		end
+
+		distmap[tx][ty]=td
+
+		depth+=1
+		if #q==0 then done = true end
+	end
+end
+
 function turn(dx,dy)
 	origturn=levelturn
 	log('begin turn '..origturn)
@@ -771,7 +802,7 @@ function turn(dx,dy)
 	end
 
 	if advanced then
-		-- updatedistmap()
+		generatedistmap()
 		updateenemies()
 		levelturn+=1
 	end
@@ -841,7 +872,7 @@ function attack_pe(ce,dx,dy)
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
 		del(e,ce)
-		dobrokenexplody(dx,dy)
+		-- dobrokenexplody(dx,dy)
 		s=s..', enemy dies!'
 		speech='woohoo!'
 	else
@@ -867,7 +898,7 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c,gameupdate=updateenemy_shroom}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
@@ -878,6 +909,42 @@ function newenemy()
 	ne.turn=1
 	ne.state=ESTATE_IDLE
 	return ne
+end
+
+function updateenemies()
+	for ce in all(e) do
+		if ce.gameupdate ~= nil then
+			ce.gameupdate(ce)
+		end
+		-- if ce.type==ETYPE_SHROOM then
+		-- 	if ce.state==ESTATE_IDLE then
+		-- 		map_moverandom(ce)
+		-- 		if map_distp(ce)<3 then ce.state=ESTATE_CHASING end
+		-- 	elseif ce.state==ESTATE_CHASING then
+		-- 		map_moveatplayer(ce)
+		-- 	end
+		-- end
+
+		-- attack
+		-- if cantargetplayer(ce) then
+		-- 	php-=ce.atk
+		-- 	ef_flash(8)
+		-- 	goto continue
+		-- end
+
+		::continue::
+		ce.turn+=1
+	end
+end
+
+function updateenemy_shroom(e)
+	state=e.state
+	if state==ESTATE_IDLE then
+		map_moverandom(e)
+		if map_distp(e)<3 then e.state=ESTATE_CHASING end
+	elseif state==ESTATE_CHASING then
+		map_moveatplayer(e)
+	end
 end
 
 function gameover()
@@ -923,7 +990,9 @@ function pmenuinput()
 	if not btn(4) then -- o
 		-- execute selected menu item
 		-- left
-		if pmenudir==1 then end
+		if pmenudir==1 then
+			if pmenuidx==1 then showdistmap=not showdistmap end
+		end
 		-- right
 		if pmenudir==2 then end
 		-- up
@@ -982,91 +1051,91 @@ end
 -- end
 
 -- broken drippy code, doesn't quite work but we can FIX IT
-SCREEN = 0x6000
--- BACK = 0x8000
-BACK = 0xA000
-SIZE = 0x2000 -- 8k
-sw = 128
-sh = 128
-ppx = sw/2
-ppy = sh/2
-ppx=64
-ppy=64
+-- SCREEN = 0x6000
+-- -- BACK = 0x8000
+-- BACK = 0xA000
+-- SIZE = 0x2000 -- 8k
+-- sw = 128
+-- sh = 128
+-- ppx = sw/2
+-- ppy = sh/2
+-- ppx=64
+-- ppy=64
 
-function dobrokenexplody(dx,dy)
-	sn=4
-	poke(0x5F55, BACK>>8)
-	log('dx,dy='..dx..','..dy)
-	if rnd() < 1.4 then
-		cx=ppx+8
-		cy=ppy+4
-		rc=rnd()*7+3
-		for i=0,rc do
-			if dx==0 then
-				rx=rndrng(-25,25)
-				ry=dy*rndrng(20,64)
-			elseif dy==0 then
-				rx=dx*rndrng(20,64)
-				ry=rndrng(-25,25)
-			end
-			r=rnd()*5
-			line(cx, cy, ppx+rx, ppy+ry, 8)
-			circfill(ppx+rx, ppy+ry, r, 8)
-			circ(ppx+rx, ppy+ry, r+1, 2)
-			circ(ppx+rx, ppy+ry, r+2, 1)
-			circ(ppx+rx, ppy+ry, r+3, 0)
-		end
-	end
-	poke(0x5F55, SCREEN>>8)
-end
+-- function dobrokenexplody(dx,dy)
+-- 	sn=4
+-- 	poke(0x5F55, BACK>>8)
+-- 	log('dx,dy='..dx..','..dy)
+-- 	if rnd() < 1.4 then
+-- 		cx=ppx+8
+-- 		cy=ppy+4
+-- 		rc=rnd()*7+3
+-- 		for i=0,rc do
+-- 			if dx==0 then
+-- 				rx=rndrng(-25,25)
+-- 				ry=dy*rndrng(20,64)
+-- 			elseif dy==0 then
+-- 				rx=dx*rndrng(20,64)
+-- 				ry=rndrng(-25,25)
+-- 			end
+-- 			r=rnd()*5
+-- 			line(cx, cy, ppx+rx, ppy+ry, 8)
+-- 			circfill(ppx+rx, ppy+ry, r, 8)
+-- 			circ(ppx+rx, ppy+ry, r+1, 2)
+-- 			circ(ppx+rx, ppy+ry, r+2, 1)
+-- 			circ(ppx+rx, ppy+ry, r+3, 0)
+-- 		end
+-- 	end
+-- 	poke(0x5F55, SCREEN>>8)
+-- end
 
-function update_back_buffer()
-	ROW_BYTES=64
-	DRIP_CLEAR_RATE=0.4 -- chance drip will clear
-	DRIP_DARKEN_RATE=0.25 -- chance drip will darken
+-- function update_back_buffer()
+-- 	ROW_BYTES=64
+-- 	DRIP_CLEAR_RATE=0.4 -- chance drip will clear
+-- 	DRIP_DARKEN_RATE=0.25 -- chance drip will darken
 
-	-- Constant dripppy, and tests drawing API after a remap
-	-- poke(0x5F55, BACK>>8)
-	-- line(ppx+4,ppy+4,ppx+11,ppy+4,rnd()*5)
-	-- poke(0x5F55, SCREEN>>8)
+-- 	-- Constant dripppy, and tests drawing API after a remap
+-- 	-- poke(0x5F55, BACK>>8)
+-- 	-- line(ppx+4,ppy+4,ppx+11,ppy+4,rnd()*5)
+-- 	-- poke(0x5F55, SCREEN>>8)
 
-	for i=1,160 do
-		bbx=rnd()*ROW_BYTES -- 0..63 (2 pixels per byte)
-		bby=rnd()*sh        -- 0..127
-		use_hi=rnd() < 0.5 -- pick hi or lo nibble
+-- 	for i=1,160 do
+-- 		bbx=rnd()*ROW_BYTES -- 0..63 (2 pixels per byte)
+-- 		bby=rnd()*sh        -- 0..127
+-- 		use_hi=rnd() < 0.5 -- pick hi or lo nibble
 
-		addr = BACK + bby * ROW_BYTES + bbx
-		c = peek(addr)
-		c_above = peek(addr - ROW_BYTES)
+-- 		addr = BACK + bby * ROW_BYTES + bbx
+-- 		c = peek(addr)
+-- 		c_above = peek(addr - ROW_BYTES)
 
-		-- Clear pixel
-		if rnd() < 0.1 then
-			poke(addr, 0)
-		-- Drip, take color from above (or clear)
-		else
-			drip_len = rnd()*8
-			if rnd() < DRIP_CLEAR_RATE then c_above=0 end -- clear drip
-			if rnd() < DRIP_DARKEN_RATE and c_above>1 then c_above=1 end -- darken drip
+-- 		-- Clear pixel
+-- 		if rnd() < 0.1 then
+-- 			poke(addr, 0)
+-- 		-- Drip, take color from above (or clear)
+-- 		else
+-- 			drip_len = rnd()*8
+-- 			if rnd() < DRIP_CLEAR_RATE then c_above=0 end -- clear drip
+-- 			if rnd() < DRIP_DARKEN_RATE and c_above>1 then c_above=1 end -- darken drip
 
-			-- High nibble (left pixel)
-			if rnd() < 0.5 then
-				for i=0,drip_len do
-					poke(addr + (ROW_BYTES*i), (c_above & 0xF0) | (c & 0x0F))
-				end
-			-- Low nibble (right pixel)
-			else
-				poke(addr, (c_above & 0x0F) | (c & 0xF0))
-				for i=0,drip_len do
-					poke(addr + (ROW_BYTES*i), (c_above & 0x0F) | (c & 0xF0))
-				end
-			end
-		end
-	end
-end
+-- 			-- High nibble (left pixel)
+-- 			if rnd() < 0.5 then
+-- 				for i=0,drip_len do
+-- 					poke(addr + (ROW_BYTES*i), (c_above & 0xF0) | (c & 0x0F))
+-- 				end
+-- 			-- Low nibble (right pixel)
+-- 			else
+-- 				poke(addr, (c_above & 0x0F) | (c & 0xF0))
+-- 				for i=0,drip_len do
+-- 					poke(addr + (ROW_BYTES*i), (c_above & 0x0F) | (c & 0xF0))
+-- 				end
+-- 			end
+-- 		end
+-- 	end
+-- end
 
-function cleardrippy()
-	memset(BACK,0,SIZE)
-end
+-- function cleardrippy()
+-- 	memset(BACK,0,SIZE)
+-- end
 
 __gfx__
 00000000000000000000000000bbbb00000000000000000000000000000000000110100001100110111000001101000011100000aa999999aa99999900000000
