@@ -84,7 +84,8 @@ ETYPE_SHROOM=3
 ETYPE_EYEBALL=4
 -- States
 ESTATE_IDLE=1
-ESTATE_CHASING=2
+ESTATE_ALERTED=2
+ESTATE_CHASING=3
 -- Items
 ITYPE_CHEST=1
 -- Particles
@@ -426,7 +427,7 @@ function drawenemies()
 			pal()
 		end
 
-		if ce.state==ESTATE_CHASING then print('!',ex+3,ey-8,10) end
+		if ce.state==ESTATE_ALERTED then print('!',ex+3,ey-8,10) end
 	end
 end
 
@@ -905,6 +906,7 @@ function moveplayer(dx,dy)
 	return true
 end
 
+-- attack player to enemy
 function attack_pe(ce,dx,dy)
 	ce.hp-=patk
 	s='player hits enemy for '..patk
@@ -938,7 +940,8 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c,gameupdate=updateenemy_standard}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c,
+				gameupdate=updateenemy_standard, attack=enemyattack_standard}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
@@ -966,12 +969,23 @@ function updateenemy_standard(e)
 	state=e.state
 	if state==ESTATE_IDLE then
 		map_moverandom(e)
-		if map_distp(e)<10 then e.state=ESTATE_CHASING end
-	elseif state==ESTATE_CHASING then
-		if not map_isnexttoplayer(e.x,e.y) then
+		if map_distp(e)<4 then e.state=ESTATE_ALERTED end
+	elseif state==ESTATE_ALERTED then
+		e.state=ESTATE_CHASING
+		state=e.state
+	end
+
+	if state==ESTATE_CHASING then
+		if map_isnexttoplayer(e.x,e.y) then
+			e.attack(e)
+		else
 			map_moveatplayer(e)
 		end
 	end
+end
+
+function enemyattack_standard(e)
+
 end
 
 function gameover()
