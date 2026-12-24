@@ -31,8 +31,8 @@ fdraw=drawgame
 -- Map
 tt_floor=split("1,2,7,8,9,10,11,12,26")
 tt_wall={16}
--- mw,mh=13,8
-mw,mh=7,7
+mw,mh=13,8
+-- mw,mh=7,7
 ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
@@ -347,7 +347,7 @@ function drawgame()
 	if pmenustate==1 then drawpmenu() end
 	ef_drawflash()
 
-	-- drawdebug()
+	drawdebug()
 end
 
 function drawmap()
@@ -511,7 +511,7 @@ end
 
 function drawdebug()
 	-- tl
-	print('p '..px..','..py,10,10)
+	print('p '..px..','..py,10,60)
 	print('pmenudir='..pmenudir)
 	print('pmenuidx='..pmenuidx)
 
@@ -721,7 +721,29 @@ function map_moverandom(e)
 end
 
 function map_moveatplayer(e)
-	dx,dy=abs(px-e.x),abs(py-e.y)
+	ex,ey=e.x,e.y
+	choices={}
+	for i=1,4 do
+		local x,y=ex+dirx[i],ey+diry[i]
+		if map_isinbounds(x,y) then
+			if not fget(mget(x,y),0) then -- not wall
+				if map_istileopen(x,y) then
+					add(choices,{x=x,y=y})
+				end
+			end
+		end
+	end
+	if #choices==0 then return end
+
+	lowestv,lowesti=999,0
+	nx,ny=-1,-1
+	for i=1,#choices do
+		c=choices[i]
+		local x,y=c.x,c.y
+		if distmap[x][y]<lowestv then lowestv=distmap[x][y] nx,ny=x,y end
+	end
+	log('should move enemy at '..ex..','..ey..' to '..nx..','..ny)
+	e.x,e.y=nx,ny
 end
 
 function map_distp(e)
@@ -754,16 +776,17 @@ function map_isplayerattile(x,y)
 	return x==px and y==py
 end
 
+function map_isinbounds(x,y)
+	if x>0 and x<=mw and y>0 and y<=mh then return true else return false end
+end
+
 function generatedistmap()
 	distmap={}
 	for x=1,mw do
 		distmap[x]={}
-		-- for y=1,mh do
-			-- distmap[x][y]=0
-		-- end
 	end
-	q={{x=px,y=py,d=0}}
-	v={[py*mw+px]=1}
+	q={{x=px,y=py,d=0}} -- queue
+	v={[py*mw+px]=1} -- visited
 	depth=0
 	done=false
 	while not done do
@@ -772,7 +795,7 @@ function generatedistmap()
 		for i=1,4 do
 			local ntx,nty=tx+dirx[i],ty+diry[i]
 			-- bounds check
-			if ntx>0 and ntx<=mw and nty>0 and nty<=mh then
+			if map_isinbounds(ntx,nty) then
 				-- visited check
 				if not v[nty*mw+ntx] then
 					-- wall check
@@ -898,7 +921,7 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c,gameupdate=updateenemy_shroom}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c,gameupdate=updateenemy_standard}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
@@ -937,11 +960,11 @@ function updateenemies()
 	end
 end
 
-function updateenemy_shroom(e)
+function updateenemy_standard(e)
 	state=e.state
 	if state==ESTATE_IDLE then
 		map_moverandom(e)
-		if map_distp(e)<3 then e.state=ESTATE_CHASING end
+		if map_distp(e)<10 then e.state=ESTATE_CHASING end
 	elseif state==ESTATE_CHASING then
 		map_moveatplayer(e)
 	end
