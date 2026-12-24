@@ -512,12 +512,14 @@ end
 
 function drawgameover()
 	cls(8)
-	print('you died',40,40,0)
+	s='you died'
+	outlinetext(s,centerx(s),60,7,0)
 end
 
 function drawwin()
-		cls(11)
-		print('you win!',40,40,0)
+	cls(11)
+	s='you win!'
+	outlinetext(s,centerx(s),60,7,0)
 end
 
 function drawdebug()
@@ -645,7 +647,7 @@ function generatemap()
 
 	-- place enemies
 	-- num=rndrng(5,9)
-	num=1
+	num=3
 	e={}
 	for i=1,num do
 		enemy=newenemy()
@@ -681,10 +683,8 @@ function generatemap()
 		if map_istileopen(exit.x,exit.y)==true and map_distp(exit)>tdist then
 			done=true
 		end
-		log('tried x,y='..exit.x..','..exit.y)
 		cnt+=1
 		if cnt>(mw-1)*(mh-1) then
-			log('tried '..cnt..' times to place exist, reducing to '..tdist-1)
 			tdist-=1
 			cnt=0
 		end
@@ -780,10 +780,6 @@ function map_moveatplayer(e)
 	end
 
 	-- no path to player, try to get closer
-	log('#c='..#choices)
-	for c in all(choices) do
-		log(' '..c.x..','..c.y)
-	end
 	if #choices==0 then
 		log('nowhere to move enemy, will try to get closer')
 		-- todo
@@ -973,8 +969,7 @@ end
 
 function newenemy()
 	-- actturn=act every x turn
-	choice=frnd(5)
-	choice=2
+	choice=frnd(3)
 	-- todo: cleanup tokens here
 	if choice==0 then -- ghost
 		ne={type=ETYPE_GHOST,n='ghost',mhp=4,hp=4,atk=1,s={48,49},c=7}
@@ -985,14 +980,15 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c,
-				gameupdate=updateenemy_basic, attack=attack_ep_basic}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
 	elseif choice==4 then -- bapple
 		ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
 	end
+	ne.gameupdate=updateenemy_basic
+	ne.attack=attack_ep_basic
 	ne.t=frnd(25)
 	ne.turn=1
 	ne.state=ESTATE_IDLE
@@ -1102,7 +1098,7 @@ function pmenuinput()
 end
 
 -->8
--- tools
+--tools
 function log(s)
 	printh(s, './log.txt')
 end
@@ -1129,6 +1125,10 @@ end
 
 function rndmapcoord()
 	return {x=flr(rndrng(1,mw)),y=flr(rndrng(1,mh))}
+end
+
+function centerx(s)
+	return 128/2-(#s*4)/2
 end
 
 -- function vec2length(x,y)
