@@ -19,6 +19,9 @@ __lua__
 -- Flags
 -- 0 wall (collidable)
 -- 7 floor (randomly rotated)
+--
+-- Buttons
+-- [x] [o] == [z] [x] keys
 screenwidth=127
 screenheight=127
 
@@ -78,6 +81,7 @@ pmenu={
 pmenustate=0
 pmenudir=0
 pmenuidx=0
+cancelpressed=false
 -- Speech
 speech=''
 -- Debug
@@ -107,6 +111,8 @@ function _init()
 
 	fupdate=updategame
 	fdraw=drawgame
+
+	lock=false
 
 	loadlevel()
 end
@@ -275,22 +281,22 @@ end
 ----------------------------
 
 -->8
---update
+--update / tick
 function updategame()
-	updateeffects()
-	updateparticles()
-	animate()
-	if pmenustate==1 then updatepmenu() end
+	tick_effects()
+	tick_particles()
+	tick_camera_player()
 
+	-- if pmenustate==1 then tick_pmenu() end
 	input()
 
-	t+=1
 	for ce in all(e) do
 		ce.t+=1
 	end
+	t+=1
 end
 
-function updateparticles()
+function tick_particles()
 	for cp in all(p) do
 		cp.x+=cp.vx
 		cp.y+=cp.vy
@@ -301,14 +307,14 @@ function updateparticles()
 	end
 end
 
-function updateeffects()
+function tick_effects()
 	if ef.flash.on==true then
 		ef.flash.t-=1
 		if ef.flash.t==0 then ef.flash.on=false end
 	end
 end
 
-function updatepmenu()
+function tick_pmenu()
 end
 
 -->8
@@ -356,6 +362,7 @@ function drawgame()
 
 	drawui()
 	if pmenustate==1 then drawpmenu() end
+	if pmenustate==2 then drawbag() end
 	ef_drawflash()
 
 	drawdebug()
@@ -508,6 +515,11 @@ function drawpmenu()
 	end
 end
 
+function drawbag()
+	local x,y=50,50
+	myrect(x,y,40,20,true,6)
+end
+
 function drawspeech()
 	if speech~='' then
 		local x=118-(5*#speech)-10
@@ -537,8 +549,9 @@ function drawdebug()
 		dl={
 			't='..t,
 			'cpu='..stat(),
-			'pmenudir='..pmenudir,
-			'pmenuidx='..pmenuidx
+			-- 'pmenudir='..pmenudir,
+			-- 'pmenuidx='..pmenuidx
+			'pmenustate='..pmenustate
 		}
 		local bx,by,w,h,c=4,20,4,4,6
 
@@ -606,7 +619,7 @@ end
 
 -->8
 -- anim
-function animate()
+function tick_camera_player()
 	-- camera
 	local tx,ty=(px-1)*8,(py-1)*8
 	cx+=(tx-cx)*0.5
@@ -1091,6 +1104,8 @@ function addtobag(id,qty)
 end
 
 function openbag()
+	pmenustate=2
+	log('www')
 	if #pi==0 then return end
 	for i in all(pi) do
 		log('pi '..i[1]..' '..i[2])
@@ -1108,10 +1123,13 @@ end
 -->8
 --input
 function input()
+	if not btn(4) then lock=false end
 	if pmenustate==0 then
 		gameinput()
 	elseif pmenustate==1 then
 		pmenuinput()
+	elseif pmenustate==2 then
+		baginput()
 	end
 end
 
@@ -1119,8 +1137,9 @@ function gameinput()
 	for i=0,3 do
 		if btnp(i) then turn(dirx[i+1], diry[i+1]) end
 	end
-	if btn(4) then -- o
+	if btn(4) and not lock then -- o
 		pmenustate=1
+		lock=true
 	end
 	if btnp(5) then -- x
 		turn(0,0)
@@ -1141,25 +1160,33 @@ function pmenuinput()
 			end
 		end
 	end
+
+	-- execute selected menu item
 	if not btn(4) then -- o
-		-- execute selected menu item
+		local dir,idx=pmenudir,pmenuidx
+		pmenudir,pmenustate,pmenustate=0,0,0
+
 		-- left
-		if pmenudir==1 then
-			if pmenuidx==1 then showdistmap=not showdistmap end
-			if pmenuidx==2 then bdrawdebug=not bdrawdebug end
+		if dir==1 then
+			if idx==1 then showdistmap=not showdistmap end
+			if idx==2 then bdrawdebug=not bdrawdebug end
 		end
 		-- right
-		if pmenudir==2 then openbag() end
+		if dir==2 then openbag() end
 		-- up
-		if pmenudir==3 then end
+		if dir==3 then end
 		-- down
-		if pmenudir==4 then
+		if dir==4 then
 			-- wait
-			if pmenuidx==1 then turn(0,0) end
+			if idx==1 then turn(0,0) end
 		end
+	end
+end
 
-		-- reset menu state to close
-		pmenudir,pmenustate=0,0
+function baginput()
+	if btnp(4) then
+		pmenustate=0
+		lock=true
 	end
 end
 
