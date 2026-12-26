@@ -516,8 +516,34 @@ function drawpmenu()
 end
 
 function drawbag()
-	local x,y=50,50
-	myrect(x,y,40,20,true,6)
+	local w,h=90,128
+	local x,y=128-w,0
+	local pad=3
+	cc=split("0,7,0")
+
+	-- background fill
+	rectfill(x,y,x+w,y+h,5)
+	-- concentric borders
+	for i=0,3 do
+		rect(x+i,y+i,x+w-i,y+h-i,cc[i])
+	end
+
+	-- items
+	local ix,iy=x+4,y+0
+	for idx,item in ipairs(pi) do
+		local id,qty=item[1],item[2]
+		local s=qty..'X '..i[id][1]
+		outlinetext(s,ix+pad,iy+idx*8,7,0)
+	end
+
+	-- button prompts
+	outlinetext('❎ close  🅾️ confirm',x+6,118,7,0)
+
+	-- rounded corners
+	pset(x+2,y+2,0)
+	pset(x+w-2,y+2,0)
+	pset(x+2,y+h-2,0)
+	pset(x+w-2,y+h-2,0)
 end
 
 function drawspeech()
@@ -560,7 +586,7 @@ function drawdebug()
 			nw=#item*4+i+1
 			if nw>w then w=nw end
 		end
-		h+=#dl*4+#dl
+		h+=#dl*6+#dl
 
 		myrect(bx,by,w,h,false,6)
 		myrect(bx+1,by+1,w-2,h-2,true,1)
@@ -590,9 +616,9 @@ end
 
 function myrect(x,y,w,h,f,c)
 	if f then
-		rectfill(x,y,x+w,y+w,c)
+		rectfill(x,y,x+w,y+h,c)
 	else
-		rect(x,y,x+w,y+w,c)
+		rect(x,y,x+w,y+h,c)
 	end
 end
 
@@ -1090,6 +1116,7 @@ function lootenemy(e)
 	-- 	LT_ENEMY_BASIC=split("1,2")
 	-- }
 	addtobag(1,2)
+	addtobag(2,1)
 	-- add(pi,split(itemid..','..qty))
 end
 
