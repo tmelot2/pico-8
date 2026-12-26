@@ -63,13 +63,9 @@ cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
 -- player menu
 pmenu={
 	split("distmap,debug"), -- l
-	-- split(""), -- l
-	-- split("bag,bag2"), -- r
 	split("bag,bag2"), -- r
 	split("target"), -- u
-	-- split(""), -- u
-	-- split("wait,cancel")  -- d
-	split("")  -- d
+	split("wait,cancel")  -- d
 }
 -- states: 0=closed, 1=open
 pmenustate=0
@@ -478,23 +474,13 @@ function drawpmenu()
 	outlinetext("⬅️",x-13,y-1,7,0)
 	outlinetext("➡️",x+8,y-1,7,0)
 
-	-- for i=1,#pmenu do
-	-- 	local pmd=pmenu[i]
-	-- 	for j=1,#pmd do
-	-- 		local xdir,ydir=dirx[i],diry[i]
-	-- 		local mx=x+(10*xdir)+(j*12)*xdir
-	-- 		local my=y+(10*ydir)-1+(j*8)*ydir
-	-- 		if i==pmenudir and pmenuidx==j then c=9 else c=7 end
-	-- 		outlinetext(pmd[j],mx,my,c,0)
-	-- 		log(pmd[j]..' '..mx..','..my)
-	-- 	end
-	-- end
-
-	local pad,gap=18,4
+	local pad,gap=20,4
 	for i,pmenuarm in ipairs(pmenu) do
 		local xdir,ydir=dirx[i],diry[i]
 		local cx=xdir>0 and x+pad or x-pad+2
+		local cy=ydir>0 and y+pad-2 or y-pad
 		for j,s in ipairs(pmenuarm) do
+			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
 			local w=#s*4-1
 			if xdir==1 then
 				outlinetext(s,cx,y-1,c,0)
@@ -502,12 +488,14 @@ function drawpmenu()
 			elseif xdir==-1 then
 				outlinetext(s,cx-w,y-1,c,0)
 				cx-=w+gap
+			elseif ydir==1 then
+				cx=69-(#s*4-1)/2
+				outlinetext(s,cx,cy,c,0)
+				cy+=8
+			elseif ydir==-1 then
+				outlinetext(s,69-(#s*4-1)/2,cy,c,0)
+				cy-=8
 			end
-
-			-- cx=#s\2
-			-- if ydir>0 then
-			-- 	outlinetext(s,cx-w,ydir*j*5,c,0)
-			-- end
 		end
 	end
 end
