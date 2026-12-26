@@ -43,16 +43,23 @@ entrance={x=0,y=0}
 exit={x=0,y=0}
 distmap={} showdistmap=false
 -- Player
-px,py=2,2 --world coords
-pf=1 --facing false=left, true=right
+px,py=2,2 -- world coords
+pf=1 -- facing false=left, true=right
 bx,by=0,0 -- bump xy, screen coords
 btx,bty=0,0 -- bump target xy, screen coords
 bumping=false
 php,pmhp=10,10
 patk=2
+pi={} -- player inventory
 -- Enemies
 e={}
 updenemies=false
+-- Items
+i={
+	[1]=split("red orb,magical energy swirls around a warm glowing light"),
+	[2]=split("green orb,emerald light pulses to some mysteriuos cadence"),
+	[3]=split("blue orb,sharp glints of brilliant blue, always shifting. you can almost make out a snowflake...")
+}
 -- Effects
 ef={}
 -- Particles
@@ -67,7 +74,7 @@ pmenu={
 	split("target"), -- u
 	split("wait,cancel")  -- d
 }
--- states: 0=closed, 1=open
+-- states: 0=closed, 1=open, 2=bag
 pmenustate=0
 pmenudir=0
 pmenuidx=0
@@ -984,6 +991,7 @@ function attack_pe(ce,dx,dy)
 	if ce.hp<=0 then
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
+		lootenemy(ce)
 		del(e,ce)
 		-- dobrokenexplody(dx,dy)
 		s=s..', enemy dies!'
@@ -1062,6 +1070,33 @@ function attack_ep_basic(e)
 	php-=e.atk
 end
 
+function lootenemy(e)
+	-- local LT_ENEMY_BASIC=1
+	-- lt={
+	-- 	-- item id, qty
+	-- 	LT_ENEMY_BASIC=split("1,2")
+	-- }
+	addtobag(1,2)
+	-- add(pi,split(itemid..','..qty))
+end
+
+function addtobag(id,qty)
+	for i in all(pi) do
+		if i[1]==id then
+			i[2]+=qty
+			return
+		end
+	end
+	add(pi,{id,qty})
+end
+
+function openbag()
+	if #pi==0 then return end
+	for i in all(pi) do
+		log('pi '..i[1]..' '..i[2])
+	end
+end
+
 function gameover()
 	fdraw=drawgameover
 end
@@ -1114,7 +1149,7 @@ function pmenuinput()
 			if pmenuidx==2 then bdrawdebug=not bdrawdebug end
 		end
 		-- right
-		if pmenudir==2 then end
+		if pmenudir==2 then openbag() end
 		-- up
 		if pmenudir==3 then end
 		-- down
