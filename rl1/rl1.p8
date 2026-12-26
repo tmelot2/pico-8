@@ -479,23 +479,24 @@ function drawpmenu()
 		local xdir,ydir=dirx[i],diry[i]
 		local cx=xdir>0 and x+pad or x-pad+2
 		local cy=ydir>0 and y+pad-2 or y-pad
+		local mx,my=0,0
 		for j,s in ipairs(pmenuarm) do
 			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
 			local w=#s*4-1
 			if xdir==1 then
-				outlinetext(s,cx,y-1,c,0)
+				mx,my=cx,y-1
 				cx+=w+gap
 			elseif xdir==-1 then
-				outlinetext(s,cx-w,y-1,c,0)
+				mx,my=cx-w,y-1
 				cx-=w+gap
 			elseif ydir==1 then
-				cx=69-(#s*4-1)/2
-				outlinetext(s,cx,cy,c,0)
+				mx,my=69-w/2,cy
 				cy+=8
 			elseif ydir==-1 then
-				outlinetext(s,69-(#s*4-1)/2,cy,c,0)
+				mx,my=69-w/2,cy
 				cy-=8
 			end
+			outlinetext(s,mx,my,c,0)
 		end
 	end
 end
