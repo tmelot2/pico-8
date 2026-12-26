@@ -62,8 +62,8 @@ cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
 -- UI
 -- player menu
 pmenu={
-	split("distmap,debug"), -- l
-	split("bag,bag2"), -- r
+	split("dstmap,dbg"), -- l
+	split("bag"), -- r
 	split("target"), -- u
 	split("wait,cancel")  -- d
 }
@@ -468,7 +468,7 @@ function drawpmenu()
 	local x,y=63+4,63+4
 	local w,h=50,30
 	local halfw,halfh=w\2,h\2
-	-- rect(x-halfw,y-halfh,x+halfw,y+halfh,7)
+
 	outlinetext("⬆️",x-2,y-11,7,0)
 	outlinetext("⬇️",x-2,y+9,7,0)
 	outlinetext("⬅️",x-13,y-1,7,0)
@@ -481,7 +481,6 @@ function drawpmenu()
 		local cy=ydir>0 and y+pad-2 or y-pad
 		local mx,my=0,0
 		for j,s in ipairs(pmenuarm) do
-			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
 			local w=#s*4-1
 			if xdir==1 then
 				mx,my=cx,y-1
@@ -496,6 +495,7 @@ function drawpmenu()
 				mx,my=69-w/2,cy
 				cy-=8
 			end
+			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
 			outlinetext(s,mx,my,c,0)
 		end
 	end
