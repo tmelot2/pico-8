@@ -36,8 +36,8 @@ fdraw=drawgame
 -- tt tile table
 tt_floor=split("1,2,7,8,9,10,11,12,26")
 tt_wall={16}
--- mw,mh=13,8
-mw,mh=7,7
+mw,mh=13,10
+-- mw,mh=7,7
 ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
@@ -62,10 +62,14 @@ cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
 -- UI
 -- player menu
 pmenu={
-	split("dm,l2"), -- l
-	split("bag"), -- r
+	split("distmap,debug"), -- l
+	-- split(""), -- l
+	-- split("bag,bag2"), -- r
+	split("bag,bag2"), -- r
 	split("target"), -- u
-	split("wait,cancel")  -- d
+	-- split(""), -- u
+	-- split("wait,cancel")  -- d
+	split("")  -- d
 }
 -- states: 0=closed, 1=open
 pmenustate=0
@@ -74,7 +78,7 @@ pmenuidx=0
 -- Speech
 speech=''
 -- Debug
-lastdebug=''
+bdrawdebug=false
 
 -- Enums
 -- Enemies
@@ -309,8 +313,6 @@ end
 function drawgame()
 	cls(0)
 
-	print(t,20,20,7)
-
 	-- update_back_buffer()
 	-- Render back buffer
 	-- memcpy(SCREEN,BACK,SIZE)
@@ -444,29 +446,24 @@ function drawparticles()
 end
 
 function drawui()
-	--tl,tr,bl,br
+	-- borders, tl,tr,bl,br
 	spr(13,0,0)
 	spr(13,120,0,1,1,true)
 	spr(13,0,120,1,1,false,true)
 	spr(13,120,120,1,1,true,true)
 
 	-- hp
-	hx,hy=16,3
-	-- totalhearts=ceil(pmhp/2)
-	-- for heart=1,totalhearts do
-		-- s=22+mid(0,php-heart*2+2,2)
-		-- spr(s,hx+8*(heart),hy)
-	-- end
+	hx,hy=4,3
 	hp=php
 	for heart=1,ceil(pmhp/2) do
 		s=22+mid(0,hp,2)
-		spr(s,hx+8*(heart),hy)
+		spr(s,hx+8*(heart-1),hy)
 		hp-=2
 	end
-	outlinetext(php..'/'..pmhp,16,14,8,0)
+	outlinetext(php..'/'..pmhp,hx+2,hy+6,8,0)
 
-	print('level '..cl,3,120)
-	print('turn '..levelturn,50,120)
+	outlinetext('level '..cl,3,120,8)
+	outlinetext('turn '..levelturn,50,120,8)
 
 	drawspeech()
 end
@@ -481,19 +478,36 @@ function drawpmenu()
 	outlinetext("⬅️",x-13,y-1,7,0)
 	outlinetext("➡️",x+8,y-1,7,0)
 
-	-- for i,pm in ipairs(pmenuup) do
-	-- 	if pmenusel==pm then c=9 else c=7 end
-	-- 	outlinetext(pm,x-2,y-12-8*i,c,0)
+	-- for i=1,#pmenu do
+	-- 	local pmd=pmenu[i]
+	-- 	for j=1,#pmd do
+	-- 		local xdir,ydir=dirx[i],diry[i]
+	-- 		local mx=x+(10*xdir)+(j*12)*xdir
+	-- 		local my=y+(10*ydir)-1+(j*8)*ydir
+	-- 		if i==pmenudir and pmenuidx==j then c=9 else c=7 end
+	-- 		outlinetext(pmd[j],mx,my,c,0)
+	-- 		log(pmd[j]..' '..mx..','..my)
+	-- 	end
 	-- end
 
-	for i=1,#pmenu do
-		local pmd=pmenu[i]
-		for j=1,#pmd do
-			local xdir,ydir=dirx[i],diry[i]
-			local mx=(10*xdir)+x+(j*12)*xdir
-			local my=(10*ydir)+y-1+(j*8)*ydir
-			if i==pmenudir and pmenuidx==j then c=9 else c=7 end
-			outlinetext(pmd[j],mx,my,c,0)
+	local pad,gap=18,4
+	for i,pmenuarm in ipairs(pmenu) do
+		local xdir,ydir=dirx[i],diry[i]
+		local cx=xdir>0 and x+pad or x-pad+2
+		for j,s in ipairs(pmenuarm) do
+			local w=#s*4-1
+			if xdir==1 then
+				outlinetext(s,cx,y-1,c,0)
+				cx+=w+gap
+			elseif xdir==-1 then
+				outlinetext(s,cx-w,y-1,c,0)
+				cx-=w+gap
+			end
+
+			-- cx=#s\2
+			-- if ydir>0 then
+			-- 	outlinetext(s,cx-w,ydir*j*5,c,0)
+			-- end
 		end
 	end
 end
@@ -523,13 +537,32 @@ function drawwin()
 end
 
 function drawdebug()
-	-- tl
-	print('p '..px..','..py,10,60)
-	print('pmenudir='..pmenudir)
-	print('pmenuidx='..pmenuidx)
+	if bdrawdebug then
+		dl={
+			't='..t,
+			'cpu='..stat(),
+			'pmenudir='..pmenudir,
+			'pmenuidx='..pmenuidx
+		}
+		local bx,by,w,h,c=4,20,4,4,6
 
-	-- br
-	print(stat(),100,120)
+		-- calc layout of background window
+		for i,item in ipairs(dl) do
+			nw=#item*4+i+1
+			if nw>w then w=nw end
+		end
+		h+=#dl*4+#dl
+
+		myrect(bx,by,w,h,false,6)
+		myrect(bx+1,by+1,w-2,h-2,true,1)
+		for i,item in ipairs(dl) do
+			local x,y=bx+3,(by-1)+i*6
+			print(item,x,y,c)
+		end
+		outlinetext('debug',bx+3,by-2,7,0)
+
+		-- print(stat(),100,120)
+	end
 end
 
 function drawdistmap()
@@ -543,6 +576,14 @@ function drawdistmap()
 				print(distmap[x][y],(x-1)*8+2,(y-1)*8+1,color)
 			end
 		end
+	end
+end
+
+function myrect(x,y,w,h,f,c)
+	if f then
+		rectfill(x,y,x+w,y+w,c)
+	else
+		rect(x,y,x+w,y+w,c)
 	end
 end
 
@@ -1081,6 +1122,7 @@ function pmenuinput()
 		-- left
 		if pmenudir==1 then
 			if pmenuidx==1 then showdistmap=not showdistmap end
+			if pmenuidx==2 then bdrawdebug=not bdrawdebug end
 		end
 		-- right
 		if pmenudir==2 then end
