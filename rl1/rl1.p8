@@ -45,6 +45,7 @@ ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
 distmap={} showdistmap=false
+losmap={}
 -- Player
 px,py=2,2 -- world coords
 pf=1 -- facing false=left, true=right
@@ -328,7 +329,8 @@ function drawgame()
 
 	camera(flr(cx)-64,flr(cy)-64)
 
-	drawmap()
+	draw_map()
+	-- draw_los_map()
 	if showdistmap then drawdistmap() end
 	drawparticles()
 	drawenemies()
@@ -368,10 +370,11 @@ function drawgame()
 	drawdebug()
 end
 
-function drawmap()
-	-- Tiles
+function draw_map()
 	for x=1,mw do
 		for y=1,mh do
+			if not losmap[x][y] then goto continue end
+
 			if x~=exit.x or y~=exit.y then
 			  tile=mget(x,y)
 			  -- randomly rotated floor
@@ -392,12 +395,22 @@ function drawmap()
 					spr(tile,(x-1)*8,(y-1)*8)
 				end
 			end
+
+			::continue::
 		end
 	end
 
 	-- Exit
 	spr(32,(exit.x-1)*8,(exit.y-1)*8)
 end
+
+-- function draw_los_map()
+-- 	for x=1,mw do
+-- 		for y=1,mh do
+-- 			if not losmap[x][y] then
+-- 		end
+-- 	end
+-- end
 
 function drawplayer()
 	if pf==0 then f=true else f=false end
@@ -408,6 +421,10 @@ end
 function drawenemies()
 	for ce in all(e) do
 		ex,ey=(ce.x-1)*8,(ce.y-1)*8
+
+		-- vis
+		if not losmap[ce.x][ce.y] then goto continue end
+
 		-- todo: cleanup tokens here
 		-- shroom
 		if ce.type==ETYPE_SHROOM then
@@ -438,6 +455,8 @@ function drawenemies()
 			spr(ce.s[flr(ce.t/40)%#ce.s+1],(ce.x-1)*8,(ce.y-1)*8)
 			pal()
 		end
+
+		::continue::
 
 		if ce.state==ESTATE_ALERTED then print('!',ex+3,ey-8,10) end
 	end
@@ -696,13 +715,13 @@ end
 --game
 function loadlevel()
 	--cleardrippy()
-	generatemap()
+	generate_map()
 	prettifymap()
 	levelturn=1
 	ef.flash={on=false,t=0}
 end
 
-function generatemap()
+function generate_map()
 	-- make rooms
 	for x=1,mw do
 		ft[x]={}
@@ -766,7 +785,8 @@ function generatemap()
 		end
 	end
 
-	generatedistmap()
+	generate_los_map()
+	generate_distmap()
 end
 
 function prettifymap()
@@ -888,7 +908,7 @@ end
 --  return res
 -- end
 
-function cantargetplayer(e)
+function can_target_player(e)
 	res=false
 	dx,dy=abs(e.x-px),abs(e.y-py)
 	tdist=1
@@ -908,7 +928,7 @@ function map_isinbounds(x,y)
 	if x>0 and x<=mw and y>0 and y<=mh then return true else return false end
 end
 
-function generatedistmap()
+function generate_distmap()
 	-- non recursive bfs dist map
 	distmap={}
 	for x=1,mw do
@@ -943,12 +963,24 @@ function generatedistmap()
 	end
 end
 
+function generate_los_map()
+	local vr=3 -- view radius in tiles
+	for x=0,mw do
+		losmap[x]={}
+		for y=0,mh do
+			local xd,yd=unpack(vec2_dist(px,py,x,y))
+			local h=pythag_fast(xd,yd)
+			losmap[x][y]=h<=vr
+		end
+	end
+end
+
 function turn(dx,dy)
 	origturn=levelturn
 	log('begin turn '..origturn)
 	advanced=true
 	if abs(dx)>0 or abs(dy)>0 then
-		advanced=moveplayer(dx,dy)
+		advanced=move_player(dx,dy)
 	else
 		speech='waiting...'
 	end
@@ -956,7 +988,7 @@ function turn(dx,dy)
 	if advanced then
 		if isplayeronexit() then nextlevel() return end
 
-		generatedistmap()
+		generate_distmap()
 		updateenemies()
 		levelturn+=1
 	end
@@ -969,7 +1001,7 @@ function turn(dx,dy)
 	log('')
 end
 
-function moveplayer(dx,dy)
+function move_player(dx,dy)
 	nx=px+dx
 	ny=py+dy
 
@@ -1011,6 +1043,7 @@ function moveplayer(dx,dy)
 
 	-- move to tile
 	if fget(mget(nx,ny),0)==false then px,py=nx,ny end
+	generate_los_map()
 
 	log('player moved '..px..','..py)
 	lastdebug=''
@@ -1249,6 +1282,15 @@ end
 
 function centerx(s)
 	return 128/2-(#s*4)/2
+end
+
+function vec2_dist(x1,y1,x2,y2)
+	return {abs(x1-x2),abs(y1-y2)}
+end
+
+function pythag_fast(x,y)
+	-- alpha max + beta min algo
+	return max(x,y)*0.9609+min(x,y)*0.3984
 end
 
 -- function vec2length(x,y)
