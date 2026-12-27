@@ -69,7 +69,7 @@ ef={}
 -- Particles
 p={}
 -- Camera
-cx,cy=(px-1)*8,(py-1)*8   -- visual position, world pixels
+cx,cy=0,0 -- visual position, world pixels
 -- UI
 -- player menu
 pmenu={
@@ -376,24 +376,19 @@ function draw_map()
 			if not losmap[x][y] then goto continue end
 
 			if x~=exit.x or y~=exit.y then
+			  local sx,sy=0,0
+			  local fx,fy=0,0
 			  tile=mget(x,y)
 			  -- randomly rotated floor
 			  if fget(tile,7) then
 				  f=ft[x][y]
 				  fh,fv=f&1>0,f&2>0
-				  sx,sy=0,0
 				  if fh then sx=-1 end
 				  if fv then sy=-1 end
-					spr(tile,(x-1)*8+sx,(y-1)*8+sy,1,1,fh,fv)
-				-- wall
-				elseif fget(tile,0) then
-					palt(0,false)
-					spr(tile,(x-1)*8,(y-1)*8)
-					palt()
-				-- all other tiles
-				else
-					spr(tile,(x-1)*8,(y-1)*8)
 				end
+
+				local wx,wy=tile_to_world(x,y)
+				spr(tile,wx+sx,wy+sy)
 			end
 
 			::continue::
@@ -401,7 +396,7 @@ function draw_map()
 	end
 
 	-- Exit
-	spr(32,(exit.x-1)*8,(exit.y-1)*8)
+	spr(32,tile_to_world(exit.x,exit.y))
 end
 
 -- function draw_los_map()
@@ -420,7 +415,7 @@ end
 
 function drawenemies()
 	for ce in all(e) do
-		ex,ey=(ce.x-1)*8,(ce.y-1)*8
+		local x,y=tile_to_world(ce.x,ce.y)
 
 		-- vis
 		if not losmap[ce.x][ce.y] then goto continue end
@@ -429,12 +424,11 @@ function drawenemies()
 		-- shroom
 		if ce.type==ETYPE_SHROOM then
 			pal(1,ce.c)
-			spr(ce.s[flr(ce.t/40)%#ce.s+1],ex,ey)
+			spr(ce.s[flr(ce.t/40)%#ce.s+1],x,y)
 			pal()
 		-- eyeball
 		elseif ce.type==ETYPE_EYEBALL then
-			spr(ce.s[flr(ce.t/40)%#ce.s+1],(ce.x-1)*8,(ce.y-1)*8)
-			-- circfill((ce.x-1)*8+3,(ce.y-1)*8+3,4,7)
+			spr(ce.s[flr(ce.t/40)%#ce.s+1],x,y)
 			-- draw pupil that follows player
 			vecx=px-ce.x
 			vecy=py-ce.y
@@ -447,18 +441,18 @@ function drawenemies()
 			elseif frame==1 then oy+=1
 			elseif frame==2 then oy+=0
 			elseif frame==3 then oy+=1 end
-			circfill((ce.x-1)*8+3+ox,(ce.y-1)*8+3+oy,2,0)
-			pset((ce.x-1)*8+3+ox,(ce.y-1)*8+3+oy,7)
+			circfill(x+3+ox,y+3+oy,2,0)
+			pset(x+3+ox,y+3+oy,7)
 		-- colored enemies
 		else
 			pal(7,ce.c)
-			spr(ce.s[flr(ce.t/40)%#ce.s+1],(ce.x-1)*8,(ce.y-1)*8)
+			spr(ce.s[flr(ce.t/40)%#ce.s+1],x,y)
 			pal()
 		end
 
 		::continue::
 
-		if ce.state==ESTATE_ALERTED then print('!',ex+3,ey-8,10) end
+		if ce.state==ESTATE_ALERTED then print('!',x+3,y-8,10) end
 	end
 end
 
@@ -620,14 +614,15 @@ function drawdebug()
 end
 
 function drawdistmap()
-	distpal={11,10,9,8}
+	s="0123456789abcdefghijklmnopqrstuvwxyz"
+	distpal={11,10,9,8,14,12,13}
 	numperband=2
 	for x=1,mw do
 		for y=1,mh do
 			if distmap[x][y] then
 				d=distmap[x][y]
 				local color=distpal[mid(1,ceil(d/numperband),#distpal)]
-				print(distmap[x][y],(x-1)*8+2,(y-1)*8+1,color)
+				print(s[distmap[x][y]+1],(x-1)*8+2,(y-1)*8+1,color)
 			end
 		end
 	end
@@ -666,7 +661,7 @@ end
 -- anim
 function tick_camera_player()
 	-- camera
-	local tx,ty=(px-1)*8,(py-1)*8
+	local tx,ty=tile_to_world(px,py)
 	cx+=(tx-cx)*0.5
 	cy+=(ty-cy)*0.5
 	if abs(tx-cx)<0.5 then cx=tx end
@@ -697,7 +692,8 @@ function createparticles(type,dx,dy)
 		-- directional velocity
 		if dx==0 then pvx=rndrng(-2,2) else pvx=dx*rnd(7) end
 		if dy==0 then pvy=rndrng(-2,2) else pvy=dy*rnd(7) end
-		add(p,{x=(px-1)*8+ox,y=(py-1)*8+oy,vx=pvx,vy=pvy,t=9,c=c})
+		local x,y=tile_to_world(px,py)
+		add(p,{x=x+ox,y=y+oy,vx=pvx,vy=pvy,t=9,c=c})
 	end
 end
 
@@ -1079,7 +1075,8 @@ end
 
 function newenemy()
 	-- actturn=act every x turn
-	choice=frnd(3)
+	choice=frnd(5)
+	-- choice=3
 	-- todo: cleanup tokens here
 	if choice==0 then -- ghost
 		ne={type=ETYPE_GHOST,n='ghost',mhp=4,hp=4,atk=1,s={48,49},c=7}
@@ -1278,6 +1275,11 @@ end
 
 function rndmapcoord()
 	return {x=flr(rndrng(1,mw)),y=flr(rndrng(1,mh))}
+end
+
+function tile_to_world(x,y)
+	-- maps tile coords to world coords (pixels)
+	return unpack({(x-1)*8,(y-1)*8})
 end
 
 function centerx(s)
