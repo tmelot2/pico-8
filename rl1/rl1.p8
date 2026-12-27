@@ -725,7 +725,7 @@ function generate_map()
 			-- map edge
 			if x==1 or x==mw or y==1 or y==mh then tile=16
 			-- wall
-			elseif flr(rnd(100))<20 then tile=16
+			elseif flr(rnd(100))<25 then tile=16
 			-- elseif flr(rnd(100))<11 then tile=16
 			-- floor
 			else
@@ -960,12 +960,13 @@ function generate_distmap()
 end
 
 function generate_los_map()
-	local vr=3 -- view radius in tiles
+	local vr=2 -- view radius in tiles
 	for x=0,mw do
 		losmap[x]={}
 		for y=0,mh do
 			local xd,yd=unpack(vec2_dist(px,py,x,y))
-			local h=pythag_fast(xd,yd)
+			-- local h=pythag_fast(xd,yd)
+			local h=flr(pythag_fast(xd,yd))
 			losmap[x][y]=h<=vr
 		end
 	end
