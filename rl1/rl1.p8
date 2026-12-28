@@ -33,7 +33,7 @@ diry=split("0,0,-1,1")
 cl=1 -- cur level
 totalturns=0
 levelturn=1
-fupdate=updategame
+fupdate=update_game
 fdraw=drawgame
 -- Map
 -- tt tile table
@@ -45,7 +45,8 @@ ft={} -- floor tiles
 entrance={x=0,y=0}
 exit={x=0,y=0}
 distmap={} showdistmap=false
-losmap={}
+losmap={} -- line of sight
+seenmap={} -- seen tiles
 -- Player
 px,py=2,2 -- world coords
 pf=1 -- facing false=left, true=right
@@ -110,7 +111,7 @@ function _init()
 
 	poke(0x5f2d,1) -- enable mouse
 
-	fupdate=updategame
+	fupdate=update_game
 	fdraw=drawgame
 
 	lock=false
@@ -283,17 +284,17 @@ end
 
 -->8
 --update / tick
-function updategame()
+function update_game()
 	tick_effects()
 	tick_particles()
 	tick_camera_player()
 
-	-- if pmenustate==1 then tick_pmenu() end
 	input()
 
 	for ce in all(e) do
 		ce.t+=1
 	end
+
 	t+=1
 end
 
@@ -373,30 +374,39 @@ end
 function draw_map()
 	for x=1,mw do
 		for y=1,mh do
-			if not losmap[x][y] then goto continue end
+			local seen,los=seenmap[x][y],losmap[x][y]
+			if not seen then goto continue end
 
-			if x~=exit.x or y~=exit.y then
-			  local sx,sy=0,0
-			  local fx,fy=0,0
-			  tile=mget(x,y)
-			  -- randomly rotated floor
-			  if fget(tile,7) then
-				  f=ft[x][y]
-				  fh,fv=f&1>0,f&2>0
-				  if fh then sx=-1 end
-				  if fv then sy=-1 end
-				end
+		  local tile=mget(x,y)
+		  local floor=fget(tile,7)
+			local sx,sy=0,0
+			local fh,fv=false,false
 
-				local wx,wy=tile_to_world(x,y)
-				spr(tile,wx+sx,wy+sy)
+		  -- randomly rotated floor
+		  if floor then
+			  f=ft[x][y]
+			  fh,fv=f&1>0,f&2>0
+			  if fh then sx=-1 end
+			  if fv then sy=-1 end
 			end
+
+			if not los then
+				for i=0,15 do pal(i,1) end
+				-- fillp(0b0111110101111101.01)
+			end
+
+			local wx,wy=tile_to_world(x,y)
+			spr(tile,wx+sx,wy+sy,1,1,fh,fv)
+			-- Exit
+			if x==exit.x and y==exit.y then
+				spr(32,wx,wy)
+			end
+
+			if not los then fillp() pal() end
 
 			::continue::
 		end
 	end
-
-	-- Exit
-	spr(32,tile_to_world(exit.x,exit.y))
 end
 
 -- function draw_los_map()
@@ -710,9 +720,10 @@ end
 -->8
 --game
 function loadlevel()
-	--cleardrippy()
 	generate_map()
-	prettifymap()
+	prettify_map()
+	init_vis_maps()
+	update_vis_maps()
 	levelturn=1
 	ef.flash={on=false,t=0}
 end
@@ -725,8 +736,8 @@ function generate_map()
 			-- map edge
 			if x==1 or x==mw or y==1 or y==mh then tile=16
 			-- wall
-			elseif flr(rnd(100))<25 then tile=16
-			-- elseif flr(rnd(100))<11 then tile=16
+			-- elseif flr(rnd(100))<25 then tile=16
+			elseif flr(rnd(100))<11 then tile=16
 			-- floor
 			else
 				tile=1
@@ -781,11 +792,19 @@ function generate_map()
 		end
 	end
 
-	generate_los_map()
 	generate_distmap()
 end
 
-function prettifymap()
+function init_vis_maps()
+	for x=0,mw+1 do
+		losmap[x],seenmap[x]={},{}
+		for y=0,mh+1 do
+			losmap[x][y],seenmap[x][y]=false,false
+		end
+	end
+end
+
+function prettify_map()
 	for x=1,mw do
 		for y=1,mh do
 			tile=mget(x,y)
@@ -959,15 +978,15 @@ function generate_distmap()
 	end
 end
 
-function generate_los_map()
-	local vr=2 -- view radius in tiles
+function update_vis_maps()
+	local vr=4 -- view radius in tiles
 	for x=0,mw do
-		losmap[x]={}
 		for y=0,mh do
 			local xd,yd=unpack(vec2_dist(px,py,x,y))
-			-- local h=pythag_fast(xd,yd)
-			local h=flr(pythag_fast(xd,yd))
-			losmap[x][y]=h<=vr
+			local h=pythag_fast(xd,yd)
+			local cansee=h<vr
+			losmap[x][y]=cansee
+			if cansee then seenmap[x][y]=true end
 		end
 	end
 end
@@ -986,7 +1005,7 @@ function turn(dx,dy)
 		if isplayeronexit() then nextlevel() return end
 
 		generate_distmap()
-		updateenemies()
+		update_enemies()
 		levelturn+=1
 	end
 
@@ -1040,7 +1059,7 @@ function move_player(dx,dy)
 
 	-- move to tile
 	if fget(mget(nx,ny),0)==false then px,py=nx,ny end
-	generate_los_map()
+	update_vis_maps()
 
 	log('player moved '..px..','..py)
 	lastdebug=''
@@ -1095,7 +1114,7 @@ function newenemy()
 	elseif choice==4 then -- bapple
 		ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
 	end
-	ne.gameupdate=updateenemy_basic
+	ne.gameupdate=update_enemy_basic
 	ne.attack=attack_ep_basic
 	ne.t=frnd(25)
 	ne.turn=1
@@ -1103,7 +1122,7 @@ function newenemy()
 	return ne
 end
 
-function updateenemies()
+function update_enemies()
 	for ce in all(e) do
 		if ce.gameupdate ~= nil then
 			ce.gameupdate(ce)
@@ -1116,7 +1135,7 @@ end
 
 -- basic enemy update for a single game turn
 --  idle > alert > move towards player > attack
-function updateenemy_basic(e)
+function update_enemy_basic(e)
 	state=e.state
 	if state==ESTATE_IDLE then
 		map_moverandom(e)
