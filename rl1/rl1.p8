@@ -737,8 +737,8 @@ function generate_map()
 			-- map edge
 			if x==1 or x==mw or y==1 or y==mh then tile=16
 			-- wall
-			-- elseif flr(rnd(100))<25 then tile=16
-			elseif flr(rnd(100))<11 then tile=16
+			elseif flr(rnd(100))<25 then tile=16
+			-- elseif flr(rnd(100))<11 then tile=16
 			-- floor
 			else
 				tile=1
@@ -832,6 +832,11 @@ function nextlevel()
 	else
 		win()
 	end
+end
+
+-- returns true if vis can NOT see thru tile, false otherwise
+function map_is_tile_solid(x,y)
+	return fget(mget(x,y),0)
 end
 
 function map_istileopen(x,y,excludeplayer)
@@ -980,15 +985,54 @@ function generate_distmap()
 end
 
 function update_vis_maps()
+	local ttt={} -- tiles to trace
+
+	-- range test
 	local vr=4 -- view radius in tiles
 	for x=0,mw do
 		for y=0,mh do
 			local xd,yd=unpack(vec2_dist(px,py,x,y))
 			local h=pythag_fast(xd,yd)
-			local cansee=h<vr
-			losmap[x][y]=cansee
-			if cansee then seenmap[x][y]=true end
+			local in_range=h<vr+0.5
+			losmap[x][y]=in_range
+			if in_range then
+				-- seenmap[x][y]=true
+				add(ttt,split(x..','..y))
+			end
 		end
+	end
+
+	-- for each tile in the vis set
+	for tile in all(ttt) do
+		local tx,ty=unpack(tile)
+		local blocked=false
+		local dx,dy=tx-px,ty-py
+		local major=max(abs(dx),abs(dy))
+
+		-- trace ray from player to tile
+		for i=0,major do
+			-- problem: rays test middle of tiles, often blocked when visible
+			-- todo: solve by testing tile center + corners, using offsets
+			-- local offsets={{0,0},{-.4,-.4},{.4,-.4},{-.4,.4},{.4,.4}}
+
+			-- for every int step over major, t=% of step to major
+			local t=major==0 and 0 or i/major
+			-- each ray is base + percent to max, 0.5 offset moves line to tile center
+			local rx,ry=flr(px+dx*t+0.5),flr(py+dy*t+0.5)
+			if map_is_tile_solid(rx,ry) and not (rx==tx and ry==ty) then
+				blocked=true
+				goto finish
+			end
+		end
+		::finish::
+
+		-- final vis
+		losmap[tx][ty]=not blocked
+		if not blocked then
+			seenmap[tx][ty]=true
+		end
+		-- s=blocked and 1 or 0
+		-- log('tile '..tx..','..ty..' blocked='..s)
 	end
 end
 
