@@ -84,8 +84,8 @@ pmenustate=0
 pmenudir=0
 pmenuidx=0
 cancelpressed=false
-com_log={} -- combat log
-com_log_lines=5
+event_log={} -- event log
+event_log_maxlen=6
 -- Speech
 speech=''
 -- Debug
@@ -506,7 +506,7 @@ function draw_ui()
 	outlinetext('turn '..levelturn,50,120,8)
 
 	drawspeech()
-	draw_combat_log()
+	draw_event_log()
 end
 
 function drawpmenu()
@@ -603,21 +603,40 @@ function drawspeech()
 	end
 end
 
-function draw_combat_log()
-	local x,y=10,128-6*com_log_lines-20
-	local prev_turn=0
-	for idx,s in ipairs(com_log) do
-		local st,ss=unpack(split(s,'|'))
-		if idx==1 then prev_turn=st end
-		-- if st~=prev_turn or idx==#com_log then
-		-- 	ss=ss..'[NEW]'
-		-- end
-		ss=s
-		prev_turn=st
+function draw_event_log()
+	-- works but is backwards lol
+	-- local x,y,w,h=0,70,120,112
+	-- local pad=2
+	-- local cur_chars=0
+	-- local char_width=5
+	-- local chars_per_line=w\char_width
+	-- rect(x,y,w,h,7)
 
-		print(ss,x+2,1+y+6*(com_log_lines-idx),13)
+	-- for cur_log in all(event_log) do
+	-- 	local split_str=split(cur_log.s,' ',false)
+	-- 	for idx,word in ipairs(split_str) do
+	-- 		local is_last_word=idx==#split_str
+	-- 		if is_last_word then word=word..'.' end
+	-- 		if cur_chars+#word>chars_per_line then
+	-- 			y+=6
+	-- 			cur_chars=0
+	-- 		end
+	-- 		outlinetext(word,x+pad+cur_chars*char_width,y+pad,10,0)
+	-- 		cur_chars+=#word
+	-- 	end
+	-- end
+
+	local x,y,w,h=0,70,126,112
+	local pad=2
+	local pc,sc=10,13
+	rect(x,y,w,h,7)
+
+	for idx,cur_log in ipairs(event_log) do
+		local ss='['..cur_log.turn..'] '..cur_log.s
+		log('a='..cur_log.turn..',b='..totalturns+levelturn)
+		local c=cur_log.turn==totalturns+levelturn-1 and pc or sc
+		outlinetext(ss,x+pad,y+pad+(idx-1)*6,c,0)
 	end
-	rect(x,y,127,y+6*com_log_lines,7)
 end
 
 function drawgameover()
@@ -1173,15 +1192,15 @@ end
 function attack_pe(ce,dx,dy)
 	local hit=roll(66)
 	if not hit then
-		combat_log('missed '..ce.sn)
-		-- combat_log('p>'..ce.sn..'>/')
+		add_event_log('missed '..ce.sn)
 		return
 	end
 
 	ce.hp-=patk
-	combat_log('hit '..ce.sn..' for '..patk)
+	local s='hit '..ce.sn..' for '..patk
 	-- s='player hits enemy for '..patk
 	if ce.hp<=0 then
+		s=s..', killed!'
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
 		lootenemy(ce)
@@ -1195,7 +1214,8 @@ function attack_pe(ce,dx,dy)
 		speech='die!'
 		speech='die '..ce.n..'!!'
 	end
-	-- log(s)
+
+	add_event_log(s)
 end
 
 function newenemy()
@@ -1212,7 +1232,7 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',sn='sh',mhp=4,hp=4,atk=2,s={52,53},c=c}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=2,s={52,53},c=c}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
@@ -1264,12 +1284,12 @@ end
 function attack_ep_basic(e)
 	local hit=roll(e.acc)
 	if not hit then
-		combat_log(e.sn..' missed')
+		add_event_log(e.sn..' missed')
 		return
 	end
 
 	ef_flash(8)
-	combat_log(e.sn..' hit for '..e.atk)
+	add_event_log(e.sn..' hit for '..e.atk)
 	php-=e.atk
 end
 
@@ -1455,11 +1475,11 @@ function logl(ll,s)
 	printh(s, './log'..ll..'.txt')
 end
 
-function combat_log(s)
+function add_event_log(s)
 	printh('cl: '..s, './log.txt')
-	s=(totalturns+levelturn)..'|'..s
-	add(com_log,s,1)
-	if #com_log>com_log_lines then deli(com_log,com_log_lines) end
+	local entry={turn=totalturns+levelturn,s=s}
+	add(event_log,entry)
+	if #event_log>event_log_maxlen then deli(event_log,1) end
 end
 
 function frnd(h)
