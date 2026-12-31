@@ -1197,7 +1197,7 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=2,acc=50,s={52,53},c=c}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=2,s={52,53},c=c}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
@@ -1205,6 +1205,7 @@ function newenemy()
 		ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
 	end
 	ne.gameupdate=update_enemy_basic
+	ne.acc=50
 	ne.attack=attack_ep_basic
 	ne.t=frnd(25)
 	ne.turn=1
@@ -1245,7 +1246,14 @@ function update_enemy_basic(e)
 end
 
 function attack_ep_basic(e)
+	local hit=roll(e.acc)
+	if not hit then
+		combat_log(e.n..' missed')
+		return
+	end
+
 	ef_flash(8)
+	combat_log(e.n..' hit for '..e.atk)
 	php-=e.atk
 end
 
