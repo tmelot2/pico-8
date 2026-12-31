@@ -512,14 +512,15 @@ function drawpmenu()
 	local halfw,halfh=w\2,h\2
 
 	fillp(0x5a5a.c)
-	rectfill(0,40,128,100,1)
+	rectfill(0,40,128,104,1)
 	fillp()
-	rect(-1,40,129,100,7)
+	rect(-1,40,129,104,7)
 
-	outlinetext("⬆️",x-2,y-11,7,0)
-	outlinetext("⬇️",x-2,y+9,7,0)
-	outlinetext("⬅️",x-13,y-1,7,0)
-	outlinetext("➡️",x+8,y-1,7,0)
+	local hc=9
+	outlinetext("⬆️",x-2,y-11,pmenudir==3 and hc or 7,0)
+	outlinetext("⬇️",x-2,y+9,pmenudir==4 and hc or 7,0)
+	outlinetext("⬅️",x-13,y-1,pmenudir==1 and hc or 7,0)
+	outlinetext("➡️",x+8,y-1,pmenudir==2 and hc or 7,0)
 
 	local pad,gap=20,4
 	for i,pmenuarm in ipairs(pmenu) do
@@ -532,6 +533,7 @@ function drawpmenu()
 			if xdir==1 then
 				mx,my=cx,y-1
 				cx+=w+gap
+				s=s..' ['..get_bag_count()..']'
 			elseif xdir==-1 then
 				mx,my=cx-w,y-1
 				cx-=w+gap
@@ -774,7 +776,7 @@ function generate_map()
 
 	-- place enemies
 	-- num=rndrng(5,9)
-	num=7
+	num=4
 	e={}
 	for i=1,num do
 		enemy=newenemy()
@@ -1280,6 +1282,14 @@ function add_to_bag(id,qty)
 	add(pi,{id,qty})
 end
 
+function get_bag_count()
+	local r=0
+	for i in all(pi) do
+		r+=i[2]
+	end
+	return r
+end
+
 function open_bag()
 	pmenustate=2
 	pmenuidx=1
@@ -1334,7 +1344,7 @@ end
 -->8
 --input
 function input()
-	if not btn(4) then lock=false end
+	if not btn(5) then lock=false end
 	if pmenustate==0 then
 		gameinput()
 	elseif pmenustate==1 then
@@ -1351,7 +1361,7 @@ function gameinput()
 	-- if btnp(4) and not lock then -- o
 	-- 	turn(0,0)
 	-- end
-	if btn(5) then -- x
+	if btn(5) and not lock then -- x
 		pmenustate=1
 		pmenudir=4
 		pmenuidx=1
@@ -1415,7 +1425,6 @@ function baginput()
 	-- submit
 	if btnp(5) then
 		use_item(pi[pmenuidx][1])
-		-- log('used '..item_name)
 		pmenustate=0
 		lock=true
 	end
