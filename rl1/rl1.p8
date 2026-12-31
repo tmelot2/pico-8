@@ -53,13 +53,14 @@ bx,by=0,0 -- bump xy, screen coords
 btx,bty=0,0 -- bump target xy, screen coords
 bumping=false
 php,pmhp=10,10
-patk=2
+patk=2 -- attack
+pacc=66 -- accuracy
 pi={} -- player inventory
 -- Enemies
 e={}
 updenemies=false
 -- Items
-i={
+items={
 	[1]=split("red orb,magical energy swirls around a warm glowing light"),
 	[2]=split("green orb,emerald light pulses to some mysteriuos cadence"),
 	[3]=split("blue orb,sharp glints of brilliant blue, always shifting. you can almost make out a snowflake...")
@@ -83,6 +84,8 @@ pmenustate=0
 pmenudir=0
 pmenuidx=0
 cancelpressed=false
+com_log={} -- combat log
+com_log_lines=5
 -- Speech
 speech=''
 -- Debug
@@ -364,7 +367,7 @@ function drawgame()
 
 	drawplayer()
 
-	drawui()
+	draw_ui()
 	if pmenustate==1 then drawpmenu() end
 	if pmenustate==2 then drawbag() end
 	ef_drawflash()
@@ -479,7 +482,7 @@ function drawparticles()
 	end
 end
 
-function drawui()
+function draw_ui()
 	-- borders, tl,tr,bl,br
 	spr(13,0,0)
 	spr(13,120,0,1,1,true)
@@ -500,12 +503,18 @@ function drawui()
 	outlinetext('turn '..levelturn,50,120,8)
 
 	drawspeech()
+	draw_combat_log()
 end
 
 function drawpmenu()
 	local x,y=63+4,63+4
 	local w,h=50,30
 	local halfw,halfh=w\2,h\2
+
+	fillp(0x5a5a.c)
+	rectfill(0,40,128,100,1)
+	fillp()
+	rect(-1,40,129,100,7)
 
 	outlinetext("⬆️",x-2,y-11,7,0)
 	outlinetext("⬇️",x-2,y+9,7,0)
@@ -542,7 +551,7 @@ end
 function drawbag()
 	local w,h=90,128
 	local x,y=128-w,0
-	local pad=3
+	local pad=4
 	cc=split("0,7,0")
 
 	-- background fill
@@ -551,13 +560,20 @@ function drawbag()
 	for i=0,3 do
 		rect(x+i,y+i,x+w-i,y+h-i,cc[i])
 	end
+	outlinetext('bag',x+10,y,7,0)
 
-	-- items
-	local ix,iy=x+4,y+0
-	for idx,item in ipairs(pi) do
-		local id,qty=item[1],item[2]
-		local s=qty..'X '..i[id][1]
-		outlinetext(s,ix+pad,iy+idx*8,7,0)
+	if #pi==0 then
+		outlinetext('empty',74,57,7,0)
+	else
+		local ix,iy=x+4,y+0
+		for idx,item in ipairs(pi) do
+			local id,qty=item[1],item[2]
+			local s=' '..qty..'X '..items[id][1]
+			outlinetext(s,ix+pad,iy+idx*8,7,0)
+			if pmenuidx==idx then
+				outlinetext('>',ix+pad-2,iy+idx*8,8,0)
+			end
+		end
 	end
 
 	-- button prompts
@@ -580,6 +596,14 @@ function drawspeech()
 		spr(19,x+2,y+1)
 		pal()
 	end
+end
+
+function draw_combat_log()
+	local x,y=10,128-6*com_log_lines-20
+	for idx,s in ipairs(com_log) do
+		print(s,x+2,1+y+6*(com_log_lines-idx),13)
+	end
+	rect(x,y,127,y+6*com_log_lines,7)
 end
 
 function drawgameover()
@@ -737,8 +761,8 @@ function generate_map()
 			-- map edge
 			if x==1 or x==mw or y==1 or y==mh then tile=16
 			-- wall
-			elseif flr(rnd(100))<25 then tile=16
-			-- elseif flr(rnd(100))<11 then tile=16
+			-- elseif flr(rnd(100))<25 then tile=16
+			elseif flr(rnd(100))<11 then tile=16
 			-- floor
 			else
 				tile=1
@@ -750,7 +774,7 @@ function generate_map()
 
 	-- place enemies
 	-- num=rndrng(5,9)
-	num=3
+	num=7
 	e={}
 	for i=1,num do
 		enemy=newenemy()
@@ -810,16 +834,16 @@ function prettify_map()
 		for y=1,mh do
 			tile=mget(x,y)
 			-- floor
-			if tile==1 then
-				if rndrng(1,100)<35 then
-					ntile=rndpick(tt_floor)
-				elseif rndrng(1,100)<60 then
-					ntile=1
-				else
-					ntile=2
-				end
-				mset(x,y,ntile)
-			end
+			-- if tile==1 then
+			-- 	if rndrng(1,100)<35 then
+			-- 		ntile=rndpick(tt_floor)
+			-- 	elseif rndrng(1,100)<60 then
+			-- 		ntile=1
+			-- 	else
+			-- 		ntile=2
+			-- 	end
+			-- 	mset(x,y,ntile)
+			-- end
 		end
 	end
 end
@@ -988,6 +1012,8 @@ function update_vis_maps()
 	local ttt={} -- tiles to trace
 
 	-- range test
+	-- todo: build set from quads or octants from player, instead of
+	-- scanning whole map
 	local vr=4 -- view radius in tiles
 	for x=0,mw do
 		for y=0,mh do
@@ -1005,35 +1031,47 @@ function update_vis_maps()
 	-- for each tile in the vis set
 	for tile in all(ttt) do
 		local tx,ty=unpack(tile)
-		local blocked=false
-		local dx,dy=tx-px,ty-py
-		local major=max(abs(dx),abs(dy))
+		-- problem: rays test middle of tiles, often blocked when visible
+		-- solve by testing tile center + corners, using offsets
+		-- if any ray is visible then its its visible
+		local offsets={{0,0},{-.4,-.4},{.4,-.4},{-.4,.4},{.4,.4}}
+		local visible=false
+		for o in all(offsets) do
+			visible=false
+			local ox,oy=unpack(o)
+			local dx,dy=tx-px+ox,ty-py+oy
+			local major=max(abs(dx),abs(dy))
+			local blocked=false
 
-		-- trace ray from player to tile
-		for i=0,major do
-			-- problem: rays test middle of tiles, often blocked when visible
-			-- todo: solve by testing tile center + corners, using offsets
-			-- local offsets={{0,0},{-.4,-.4},{.4,-.4},{-.4,.4},{.4,.4}}
+			-- trace ray from player to tile
+			for i=0,major do
+				-- for every int step over major, t=% of step to major
+				local t=major==0 and 0 or i/major
+				-- each ray is base + percent to max, 0.5 offset moves line to tile center
+				local rx,ry=flr(px+dx*t+0.5),flr(py+dy*t+0.5)
+				if map_is_tile_solid(rx,ry) and not (rx==tx and ry==ty) then
+					blocked=true
+					goto break1
+				end
+			end -- for raycast
+			::break1::
 
-			-- for every int step over major, t=% of step to major
-			local t=major==0 and 0 or i/major
-			-- each ray is base + percent to max, 0.5 offset moves line to tile center
-			local rx,ry=flr(px+dx*t+0.5),flr(py+dy*t+0.5)
-			if map_is_tile_solid(rx,ry) and not (rx==tx and ry==ty) then
-				blocked=true
-				goto finish
+			if not blocked then
+				visible=true
+				goto break2
 			end
-		end
-		::finish::
+		end -- for each offset
+		::break2::
 
 		-- final vis
-		losmap[tx][ty]=not blocked
-		if not blocked then
-			seenmap[tx][ty]=true
-		end
+		losmap[tx][ty]=visible
+		if visible then seenmap[tx][ty]=true end
+		-- if not blocked then
+			-- seenmap[tx][ty]=true
+		-- end
 		-- s=blocked and 1 or 0
 		-- log('tile '..tx..','..ty..' blocked='..s)
-	end
+	end -- for each tile in vis set
 end
 
 function turn(dx,dy)
@@ -1119,23 +1157,30 @@ end
 
 -- attack player to enemy
 function attack_pe(ce,dx,dy)
+	local hit=roll(66)
+	if not hit then
+		combat_log('missed '..ce.n)
+		return
+	end
+
 	ce.hp-=patk
-	s='player hits enemy for '..patk
+	combat_log('hit '..ce.n..' for '..patk)
+	-- s='player hits enemy for '..patk
 	if ce.hp<=0 then
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
 		ef_flash(6)
 		lootenemy(ce)
 		del(e,ce)
 		-- dobrokenexplody(dx,dy)
-		s=s..', enemy dies!'
+		-- s=s..', enemy dies!'
 		speech='woohoo!'
 	else
 		createparticles(PTYPE_PE_FIGHT,dx,dy)
-		s=s..', '..ce.hp..'/'..ce.mhp..' remaining'
+		-- s=s..', '..ce.hp..'/'..ce.mhp..' remaining'
 		speech='die!'
 		speech='die '..ce.n..'!!'
 	end
-	log(s)
+	-- log(s)
 end
 
 function newenemy()
@@ -1152,7 +1197,7 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=1,s={52,53},c=c}
+		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=2,acc=50,s={52,53},c=c}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
@@ -1210,12 +1255,14 @@ function lootenemy(e)
 	-- 	-- item id, qty
 	-- 	LT_ENEMY_BASIC=split("1,2")
 	-- }
-	addtobag(1,2)
-	addtobag(2,1)
+	if frnd(100)<25 then
+		add_to_bag(1,1)
+	end
+	-- add_to_bag(2,1)
 	-- add(pi,split(itemid..','..qty))
 end
 
-function addtobag(id,qty)
+function add_to_bag(id,qty)
 	for i in all(pi) do
 		if i[1]==id then
 			i[2]+=qty
@@ -1225,13 +1272,40 @@ function addtobag(id,qty)
 	add(pi,{id,qty})
 end
 
-function openbag()
+function open_bag()
 	pmenustate=2
-	log('www')
+	pmenuidx=1
 	if #pi==0 then return end
-	for i in all(pi) do
-		log('pi '..i[1]..' '..i[2])
+end
+
+function use_item(id)
+	for idx,i in ipairs(pi) do
+		if i[1]==id then
+			local qty=i[2]
+			if qty>1 then
+				i[2]-=1
+			else
+				deli(pi,idx)
+			end
+			apply_item(i[1])
+			goto break1
+		end
 	end
+	::break1::
+end
+
+function apply_item(id)
+	local s=items[id][1]
+	if id==1 then
+		refill_hp(5)
+	elseif id==2 then
+		refill_hp(10)
+	end
+	log('used '..s)
+end
+
+function refill_hp(hp)
+	php=min(php+hp,pmhp)
 end
 
 function gameover()
@@ -1240,6 +1314,13 @@ end
 
 function win()
 	fdraw=drawwin
+end
+
+-- roll 1-100, pct=% chance to return true
+function roll(pct)
+	local need=100-pct
+	local r=frnd(100)+1
+	return r<=pct
 end
 
 -->8
@@ -1259,12 +1340,14 @@ function gameinput()
 	for i=0,3 do
 		if btnp(i) then turn(dirx[i+1], diry[i+1]) end
 	end
-	if btn(4) and not lock then -- o
+	-- if btnp(4) and not lock then -- o
+	-- 	turn(0,0)
+	-- end
+	if btn(5) then -- x
 		pmenustate=1
+		pmenudir=4
+		pmenuidx=1
 		lock=true
-	end
-	if btnp(5) then -- x
-		turn(0,0)
 	end
 end
 
@@ -1284,7 +1367,7 @@ function pmenuinput()
 	end
 
 	-- execute selected menu item
-	if not btn(4) then -- o
+	if not btn(5) then -- o
 		local dir,idx=pmenudir,pmenuidx
 		pmenudir,pmenustate,pmenustate=0,0,0
 
@@ -1294,7 +1377,7 @@ function pmenuinput()
 			if idx==2 then bdrawdebug=not bdrawdebug end
 		end
 		-- right
-		if dir==2 then openbag() end
+		if dir==2 then open_bag() end
 		-- up
 		if dir==3 then end
 		-- down
@@ -1306,7 +1389,25 @@ function pmenuinput()
 end
 
 function baginput()
+	-- close
 	if btnp(4) then
+		pmenustate=0
+		lock=true
+	end
+
+	if #pi==0 then return end
+
+	-- nav
+	if btnp(2) then
+		pmenuidx=max(pmenuidx-1,1)
+	elseif btnp(3) then
+		pmenuidx=min(pmenuidx+1,#pi)
+	end
+
+	-- submit
+	if btnp(5) then
+		use_item(pi[pmenuidx][1])
+		-- log('used '..item_name)
 		pmenustate=0
 		lock=true
 	end
@@ -1320,6 +1421,12 @@ end
 
 function logl(ll,s)
 	printh(s, './log'..ll..'.txt')
+end
+
+function combat_log(s)
+	printh('cl: '..s, './log.txt')
+	add(com_log,s,1)
+	if #com_log>com_log_lines then deli(com_log,com_log_lines) end
 end
 
 function frnd(h)
