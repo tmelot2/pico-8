@@ -499,6 +499,9 @@ function draw_ui()
 	end
 	outlinetext(php..'/'..pmhp,hx+2,hy+6,8,0)
 
+	fillp(0x5a5a.c)
+	line(0,117,128,117,6)
+	fillp()
 	outlinetext('level '..cl,3,120,8)
 	outlinetext('turn '..levelturn,50,120,8)
 
@@ -602,8 +605,17 @@ end
 
 function draw_combat_log()
 	local x,y=10,128-6*com_log_lines-20
+	local prev_turn=0
 	for idx,s in ipairs(com_log) do
-		print(s,x+2,1+y+6*(com_log_lines-idx),13)
+		local st,ss=unpack(split(s,'|'))
+		if idx==1 then prev_turn=st end
+		-- if st~=prev_turn or idx==#com_log then
+		-- 	ss=ss..'[NEW]'
+		-- end
+		ss=s
+		prev_turn=st
+
+		print(ss,x+2,1+y+6*(com_log_lines-idx),13)
 	end
 	rect(x,y,127,y+6*com_log_lines,7)
 end
@@ -1161,12 +1173,13 @@ end
 function attack_pe(ce,dx,dy)
 	local hit=roll(66)
 	if not hit then
-		combat_log('missed '..ce.n)
+		combat_log('missed '..ce.sn)
+		-- combat_log('p>'..ce.sn..'>/')
 		return
 	end
 
 	ce.hp-=patk
-	combat_log('hit '..ce.n..' for '..patk)
+	combat_log('hit '..ce.sn..' for '..patk)
 	-- s='player hits enemy for '..patk
 	if ce.hp<=0 then
 		createparticles(PTYPE_PE_FIGHT_KILL,dx,dy)
@@ -1199,13 +1212,14 @@ function newenemy()
 	elseif choice==2 then -- shroom
 		cs={8,11}
 		c=cs[frnd(#cs)+1]
-		ne={type=ETYPE_SHROOM,n='shroom',mhp=4,hp=4,atk=2,s={52,53},c=c}
+		ne={type=ETYPE_SHROOM,n='shroom',sn='sh',mhp=4,hp=4,atk=2,s={52,53},c=c}
 	elseif choice==3 then -- eyeball
 		ne={type=ETYPE_EYEBALL,n='eyeball',mhp=4,hp=4,atk=1,rng=2,s={54,55,56,57},c=0}
 		-- ne={type=ETYPE_EYEBALL,n='eyeball',mhp=12,hp=12,atk=2,s={54,55},c=0}
 	elseif choice==4 then -- bapple
 		ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
 	end
+	if ne.sn==nil then ne.sn=ne.n end
 	ne.gameupdate=update_enemy_basic
 	ne.acc=50
 	ne.attack=attack_ep_basic
@@ -1250,12 +1264,12 @@ end
 function attack_ep_basic(e)
 	local hit=roll(e.acc)
 	if not hit then
-		combat_log(e.n..' missed')
+		combat_log(e.sn..' missed')
 		return
 	end
 
 	ef_flash(8)
-	combat_log(e.n..' hit for '..e.atk)
+	combat_log(e.sn..' hit for '..e.atk)
 	php-=e.atk
 end
 
@@ -1338,6 +1352,7 @@ end
 function roll(pct)
 	local need=100-pct
 	local r=frnd(100)+1
+	-- log('rolled '..r..', needed '..need)
 	return r<=pct
 end
 
@@ -1442,6 +1457,7 @@ end
 
 function combat_log(s)
 	printh('cl: '..s, './log.txt')
+	s=(totalturns+levelturn)..'|'..s
 	add(com_log,s,1)
 	if #com_log>com_log_lines then deli(com_log,com_log_lines) end
 end
