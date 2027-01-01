@@ -6,6 +6,9 @@ __lua__
 dirx=split('-1,1,0,0')
 diry=split('0,0,-1,1')
 
+-- game
+state_stack={}
+
 -- player
 px,py=0,0
 php,pmhp=0,0
@@ -15,6 +18,14 @@ por,pog,pob=1,1,1
 mw,mh=16,15
 enemies={}
 items={}
+
+-- ui
+-- cast menu
+cast_menu=false
+cast_menu_idx=1
+-- target menu
+target_menu=false
+target_menu_idx=1
 
 -- items
 item_db={
@@ -29,7 +40,7 @@ function _init()
 end
 
 function _update60()
-	input()
+	state_stack[1].input()
 end
 
 function _draw()
@@ -103,6 +114,38 @@ function draw_ui()
 	local tx,ty=world_to_tile(x,y)
 	local s=tx..','..ty
 	print(s,x+4,y,9)
+
+	if cast_menu then draw_cast_menu() end
+	if target_menu then draw_target_menu() end
+
+	print(state_stack[1].name,30,30,7)
+end
+
+function draw_cast_menu()
+	local bx,by=0,0
+	local w,h=64,20
+
+	-- bg
+	rectfill(bx,by,bx+w,by+h,1)
+	rect(bx,by,bx+w,by+h,7)
+
+	-- items
+	local padx,pady=4,4
+	spells={'fireball','heal'}
+	for idx,s in ipairs(spells) do
+		local c=cast_menu_idx==idx and 8 or 7
+		local cx,cy=bx+padx,by+pady+8*(idx-1)
+		print(s,cx,cy,c)
+	end
+end
+
+function draw_target_menu()
+	for idx,e in ipairs(enemies) do
+		if idx==target_menu_idx then
+			local wx,wy=tile_to_world(e.x,e.y)
+			rect(wx-2,wy-2,wx+8,wy+8,8)
+		end
+	end
 end
 
 -->8
@@ -134,6 +177,14 @@ function load_level()
 		local x,y=rnd_open_map_tile()
 		add(items,{id=id,x=x,y=y})
 	end
+
+	state_stack={}
+	add_state('level',input_level)
+end
+
+function add_state(n,input_func)
+	local new_state={name=n,input=input_func}
+	add(state_stack,new_state,1)
 end
 
 function is_wall(x,y)
@@ -177,13 +228,73 @@ function move_player(x,y)
 	end
 end
 
+function open_cast_menu()
+	add_state('cast',input_cast_menu)
+	cast_menu=true
+	cast_menu_idx=1
+end
+
+function close_cast_menu()
+	cast_menu=false
+	deli(state_stack,1)
+end
+
+function open_target_menu()
+	cast_menu=false
+	target_menu=true
+	add_state('target',input_target_menu)
+end
+
+function close_target_menu()
+	cast_menu=true
+	target_menu=false
+	deli(state_stack,1)
+end
+
 -->8
 --input
-function input()
+function input_level()
 	for i=0,3 do
 		if btnp(i) then
 			move_player(px+dirx[i+1],py+diry[i+1])
 		end
+	end
+	if btnp(5) then
+		open_cast_menu()
+	end
+end
+
+function input_cast_menu()
+	if btnp(2) then -- u
+		cast_menu_idx-=1
+		cast_menu_idx=max(1,cast_menu_idx)
+	end
+	if btnp(3) then -- d
+		cast_menu_idx+=1
+		cast_menu_idx=min(2,cast_menu_idx)
+	end
+
+	if btnp(4) then
+		close_cast_menu()
+	end
+
+	if btnp(5) then
+		open_target_menu()
+	end
+end
+
+function input_target_menu()
+	if btnp(0) then -- l
+		target_menu_idx-=1
+		if target_menu_idx<1 then target_menu_idx=#enemies end
+	end
+	if btnp(1) then -- r
+		target_menu_idx+=1
+		if target_menu_idx>#enemies then target_menu_idx=1 end
+	end
+
+	if btnp(4) then
+		close_target_menu()
 	end
 end
 
