@@ -1,7 +1,6 @@
 pico-8 cartridge // http://www.pico-8.com
 version 42
 __lua__
-
 -- flags: 0=wall
 
 dirx=split('-1,1,0,0')
@@ -183,10 +182,7 @@ end
 function input()
 	for i=0,3 do
 		if btnp(i) then
-			log('pressed button '..i)
-			--682
-			local ii=i+1
-			move_player(px+dirx[ii],py+diry[ii])
+			move_player(px+dirx[i+1],py+diry[i+1])
 		end
 	end
 end
