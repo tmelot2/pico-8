@@ -86,8 +86,7 @@ pmenuidx=0
 cancelpressed=false
 event_log={} -- event log
 event_log_maxlen=6
--- Speech
-speech=''
+show_log=false
 -- Debug
 bdrawdebug=false
 
@@ -505,7 +504,6 @@ function draw_ui()
 	outlinetext('level '..cl,3,120,8)
 	outlinetext('turn '..levelturn,50,120,8)
 
-	drawspeech()
 	draw_event_log()
 end
 
@@ -591,42 +589,9 @@ function drawbag()
 	pset(x+w-2,y+h-2,0)
 end
 
-function drawspeech()
-	if speech~='' then
-		local x=118-(5*#speech)-10
-		local y,c=8,5
-		rect(x,y,x+#speech*4+12,y+10,5)
-		print(speech,x+12,y+3)
-		pal(7,6)
-		spr(19,x+2,y+1)
-		pal()
-	end
-end
-
 function draw_event_log()
-	-- works but is backwards lol
-	-- local x,y,w,h=0,70,120,112
-	-- local pad=2
-	-- local cur_chars=0
-	-- local char_width=5
-	-- local chars_per_line=w\char_width
-	-- rect(x,y,w,h,7)
-
-	-- for cur_log in all(event_log) do
-	-- 	local split_str=split(cur_log.s,' ',false)
-	-- 	for idx,word in ipairs(split_str) do
-	-- 		local is_last_word=idx==#split_str
-	-- 		if is_last_word then word=word..'.' end
-	-- 		if cur_chars+#word>chars_per_line then
-	-- 			y+=6
-	-- 			cur_chars=0
-	-- 		end
-	-- 		outlinetext(word,x+pad+cur_chars*char_width,y+pad,10,0)
-	-- 		cur_chars+=#word
-	-- 	end
-	-- end
-
-	local x,y,w,h=0,70,126,112
+	if not show_log then return end
+	local x,y,w,h=0,70,126,108
 	local pad=2
 	local pc,sc=10,13
 	rect(x,y,w,h,7)
@@ -1113,8 +1078,6 @@ function turn(dx,dy)
 	advanced=true
 	if abs(dx)>0 or abs(dy)>0 then
 		advanced=move_player(dx,dy)
-	else
-		speech='waiting...'
 	end
 
 	if advanced then
@@ -1161,14 +1124,12 @@ function move_player(dx,dy)
 	if fget(tile,0) then
 		lastdebug='wall'
 		words=split("ouch!,oof!,bam!,whyy?,=(")
-		speech=rndpick(words)
 		ef_bump(dx,dy)
 		createparticles(PTYPE_WALL_BUMP,dx,dy)
 		return false
 	-- exit
 	elseif nx==exit.x and ny==exit.y then
 		lastdebug='exit'
-		speech='made it!'
 		px,py=nx,ny
 		return true
 	end
@@ -1179,7 +1140,6 @@ function move_player(dx,dy)
 
 	log('player moved '..px..','..py)
 	lastdebug=''
-	speech=''
 
 	return true
 end
@@ -1207,12 +1167,9 @@ function attack_pe(ce,dx,dy)
 		del(e,ce)
 		-- dobrokenexplody(dx,dy)
 		-- s=s..', enemy dies!'
-		speech='woohoo!'
 	else
 		createparticles(PTYPE_PE_FIGHT,dx,dy)
 		-- s=s..', '..ce.hp..'/'..ce.mhp..' remaining'
-		speech='die!'
-		speech='die '..ce.n..'!!'
 	end
 
 	add_event_log(s)
@@ -1220,8 +1177,8 @@ end
 
 function newenemy()
 	-- actturn=act every x turn
-	choice=frnd(5)
-	-- choice=3
+	-- choice=frnd(5)
+	choice=2
 	-- todo: cleanup tokens here
 	if choice==0 then -- ghost
 		ne={type=ETYPE_GHOST,n='ghost',mhp=4,hp=4,atk=1,s={48,49},c=7}
@@ -1239,6 +1196,7 @@ function newenemy()
 	elseif choice==4 then -- bapple
 		ne={type=ETYPE_BAPPLE,n='bapple',mhp=4,hp=4,atk=1,s={38,39},c=0}
 	end
+	-- todo: add table merge function
 	if ne.sn==nil then ne.sn=ne.n end
 	ne.gameupdate=update_enemy_basic
 	ne.acc=50
@@ -1393,9 +1351,9 @@ function gameinput()
 	for i=0,3 do
 		if btnp(i) then turn(dirx[i+1], diry[i+1]) end
 	end
-	-- if btnp(4) and not lock then -- o
-	-- 	turn(0,0)
-	-- end
+	if btnp(4) and not lock then -- o
+		show_log=not show_log
+	end
 	if btn(5) and not lock then -- x
 		pmenustate=1
 		pmenudir=4
