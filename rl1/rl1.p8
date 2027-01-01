@@ -1252,16 +1252,9 @@ function attack_ep_basic(e)
 end
 
 function lootenemy(e)
-	-- local LT_ENEMY_BASIC=1
-	-- lt={
-	-- 	-- item id, qty
-	-- 	LT_ENEMY_BASIC=split("1,2")
-	-- }
 	if frnd(100)<25 then
 		add_to_bag(1,1)
 	end
-	-- add_to_bag(2,1)
-	-- add(pi,split(itemid..','..qty))
 end
 
 function add_to_bag(id,qty)
